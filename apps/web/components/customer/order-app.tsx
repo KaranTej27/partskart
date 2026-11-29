@@ -8,6 +8,7 @@ import { useParams } from 'next/navigation'
 import { api, dateTime, rupees, slotLabel, STATUS_LABEL, timeOf, useAction, useNow, usePoll } from '@/lib/client/api'
 import { Btn, Chip, ErrorNote, Loading, LocalNote, PartLine, type PartDto } from '@/components/pk/ui'
 import { Login } from '@/components/pk/login'
+import { PkMap } from '@/components/pk/map'
 import { CustomerShell, useCustomer } from './shell'
 
 type Order = {
@@ -16,6 +17,8 @@ type Order = {
   garage: { name: string; area: string }; rider: string | null; events: { status: string; note: string | null; at: string }[]
   canCancel: boolean; slot: { at: string; bay: string } | null; slots: { at: string; free: boolean }[]; autopilot: boolean
   targetMin: number; createdAt: string
+  destination: { lat: number; lng: number }
+  riderLocation: { lat: number; lng: number; at: string; minutes: number; km: number; source: 'google' | 'estimate' } | null
 }
 
 const DONE = ['DELIVERED', 'INSTALLED', 'CANCELLED', 'REFUNDED']
@@ -115,6 +118,23 @@ function Tracking({ code }: { code: string }) {
             </p>
           ) : null}
         </section>
+
+        {o.riderLocation ? (
+          <section className='k-panel k-stack' aria-label='Where your rider is'>
+            <div className='k-row k-row--between'>
+              <h2 className='k-h3'>{o.rider ?? 'Your rider'} is about {o.riderLocation.minutes} min away</h2>
+              <span className='k-mono k-soft'>{o.riderLocation.source === 'estimate' ? 'estimate' : 'Google Maps'} · {timeOf(o.riderLocation.at)}</span>
+            </div>
+            <PkMap
+              markers={[
+                { lat: o.riderLocation.lat, lng: o.riderLocation.lng, label: 'R', title: o.rider ?? 'Rider', tone: 'red' },
+                { ...o.destination, label: 'D', title: 'Delivery point', tone: 'blue' }
+              ]}
+              height={240}
+              caption='The rider’s position comes from their phone and updates every few seconds while they share it.'
+            />
+          </section>
+        ) : null}
 
         {o.status === 'AT_GARAGE' ? (
           <section className='k-panel k-stack'>

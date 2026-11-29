@@ -1,11 +1,14 @@
 /**
  * The app talks only to the Parts Kart API, the same one the website uses. A session is a token
- * sent as a Bearer header; customer and shop each have their own.
+ * sent as a Bearer header; customer, shop and rider each have their own.
  */
 
-import { getConfig, serverUrl, setConfig } from '@/utils/config';
+import { getConfig, serverUrl, setConfig, type Config } from '@/utils/config';
 
-export type Realm = 'customer' | 'shop';
+export type Realm = 'customer' | 'shop' | 'rider';
+
+/** Where each sign-in keeps its token. */
+export const TOKEN_KEY = { customer: 'customerToken', shop: 'shopToken', rider: 'riderToken' } as const satisfies Record<Realm, keyof Config>;
 
 export class ApiFail extends Error {
   status: number;
@@ -15,13 +18,13 @@ export class ApiFail extends Error {
   }
 }
 
-const realmOf = (path: string): Realm => (path.startsWith('/partner') ? 'shop' : 'customer');
+const realmOf = (path: string): Realm => (path.startsWith('/partner') ? 'shop' : path.startsWith('/rider') ? 'rider' : 'customer');
 
 export async function api<T = Record<string, unknown>>(path: string, body?: unknown, realm: Realm = realmOf(path)): Promise<T> {
   const base = serverUrl();
   if (!base) throw new ApiFail(0, 'Set the server address first.');
   const cfg = getConfig();
-  const token = realm === 'shop' ? cfg.shopToken : cfg.customerToken;
+  const token = cfg[TOKEN_KEY[realm]];
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -44,22 +47,38 @@ export async function api<T = Record<string, unknown>>(path: string, body?: unkn
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // The server forgot this sign-in (for example after the demo data was reset).
-    if (res.status === 401 && token) setConfig(realm === 'shop' ? { shopToken: null } : { customerToken: null });
+    if (res.status === 401 && token) setConfig({ [TOKEN_KEY[realm]]: null });
     throw new ApiFail(res.status, (data as { error?: string }).error ?? 'Something went wrong. Try again.');
   }
   return data as T;
 }
 
-/** Is there a Parts Kart server at this address? Used by the Server screen. */
-export async function probe(base: string): Promise<boolean> {
+export type Health = {
+  /**
+   * ok: server and database are up. db-down: the server answered but its database did not.
+   * api-down: the website answered but the API behind it is not running. other: something answered
+   * that is not a Parts Kart server. unreachable: nothing answered.
+   */
+  state: 'ok' | 'db-down' | 'api-down' | 'other' | 'unreachable';
+  message: string;
+};
+
+/** Is there a working Parts Kart server at this address? Used by the home screen and the Server screen. */
+export async function checkHealth(base: string): Promise<Health> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 5000);
   try {
-    const res = await fetch(`${base}/api/pincode/411001`, { signal: abort.signal });
-    const data = (await res.json()) as { pincode?: string };
-    return res.ok && data.pincode === '411001';
+    const res = await fetch(`${base}/api/health`, { signal: abort.signal });
+    const data = (await res.json().catch(() => null)) as { db?: string; error?: string; apiDown?: boolean } | null;
+    if (res.ok && data?.db === 'up') return { state: 'ok', message: 'Connected' };
+    if (data?.apiDown) return { state: 'api-down', message: data.error ?? 'The website answered, but the Parts Kart API behind it is not running.' };
+    // The health check does nothing but ask the database, so a server error there means the database.
+    if (data && (data.db !== undefined || res.status >= 500)) {
+      return { state: 'db-down', message: 'The server is up, but its database is down. Start PostgreSQL on the computer; the app reconnects by itself.' };
+    }
+    return { state: 'other', message: `Something answered at ${base}, but it is not a Parts Kart server, or it is an older version without /api/health.` };
   } catch {
-    return false;
+    return { state: 'unreachable', message: `Could not reach the Parts Kart server at ${base}. Check that it is running and that this phone is on the same Wi-Fi.` };
   } finally {
     clearTimeout(timer);
   }

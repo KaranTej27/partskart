@@ -1,13 +1,13 @@
 /**
- * Customer, step one: pick the vehicle and the pin code, then find one exact part by name or by
- * OEM number. The catalog gives the price.
+ * Customer, step one: pick the car and the pin code, then find one exact part by name or by OEM
+ * number. The catalog gives the price. The catalog is cars only.
  */
 
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { useApp } from '@/components/app-provider';
+import { EXAMPLE_PINCODE, useApp } from '@/components/app-provider';
 import { PartIcon } from '@/components/part-line';
 import { B, Btn, Chip, Empty, ErrorNote, H1, H2, Input, Loading, LocalNote, Mono, Panel, Pick, Row, Rule, Screen, Small, Soft, Stack2, T } from '@/components/ui';
 import { useAction } from '@/hooks/use-api';
@@ -29,11 +29,12 @@ function loadSaved(): Saved | null {
 }
 
 export function Search() {
-  const { demo } = useApp();
+  const { demo, area } = useApp();
+  const example = area?.examplePincode ?? EXAMPLE_PINCODE;
+  const city = area?.city ?? 'Tumakuru';
   const [catalog, setCatalog] = useState<{ vehicles: Vehicle[]; categories: Category[] } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saved] = useState(loadSaved);
-  const [kind, setKind] = useState<'car' | 'bike'>('car');
   const [make, setMake] = useState('');
   const [vehicleId, setVehicleId] = useState(saved?.v ?? 0);
   const [year, setYear] = useState(saved?.y ?? 0);
@@ -55,13 +56,13 @@ export function Search() {
     };
   }, []);
 
-  const vehicles = catalog?.vehicles ?? [];
+  // Only cars are listed. A saved vehicle from an older catalog simply no longer matches.
+  const vehicles = (catalog?.vehicles ?? []).filter((v) => v.kind === 'car');
   const vehicle = vehicles.find((v) => v.id === vehicleId);
-  // Until a make is tapped, the remembered vehicle decides which make and type are shown.
-  const shownKind = make ? kind : (vehicle?.kind ?? kind);
+  // Until a make is tapped, the remembered car decides which make is shown.
   const shownMake = make || vehicle?.make || '';
-  const makes = [...new Set(vehicles.filter((v) => v.kind === shownKind).map((v) => v.make))];
-  const models = vehicles.filter((v) => v.kind === shownKind && v.make === shownMake);
+  const makes = [...new Set(vehicles.map((v) => v.make))];
+  const models = vehicles.filter((v) => v.make === shownMake);
   const years = vehicle ? Array.from({ length: vehicle.yearTo - vehicle.yearFrom + 1 }, (_, i) => vehicle.yearTo - i) : [];
 
   useEffect(() => {
@@ -96,13 +97,7 @@ export function Search() {
     };
   }, [searchKey, vehicle, fuel, q, category]);
 
-  const pickKind = (k: 'car' | 'bike') => {
-    setKind(k);
-    setMake(vehicles.find((v) => v.kind === k)?.make ?? '');
-    setVehicleId(0);
-  };
   const pickMake = (m: string) => {
-    setKind(shownKind);
     setMake(m);
     setVehicleId(0);
   };
@@ -117,7 +112,6 @@ export function Search() {
     const p = parseQuery(link);
     const v = vehicles.find((x) => x.id === Number(p.v));
     if (!v) return;
-    setKind(v.kind);
     setMake(v.make);
     setVehicleId(v.id);
     setYear(Number(p.y) || v.yearTo);
@@ -140,17 +134,11 @@ export function Search() {
     <Screen>
       <Stack2 gap={space.sm}>
         <H1>Find a part</H1>
-        <Soft>Tell us the vehicle and where you are. We check the shops near you and bring it over.</Soft>
+        <Soft>Tell us the car and where you are. We check the shops near you and bring it over.</Soft>
       </Stack2>
 
       <Panel>
-        <Row between>
-          <H2>Your vehicle</H2>
-          <Row gap={space.sm}>
-            <Pick label="Car" selected={shownKind === 'car'} onPress={() => pickKind('car')} />
-            <Pick label="Bike" selected={shownKind === 'bike'} onPress={() => pickKind('bike')} />
-          </Row>
-        </Row>
+        <H2>Your car</H2>
         <Small>Make</Small>
         <Row wrap gap={space.sm}>
           {makes.map((m) => <Pick key={m} label={m} selected={shownMake === m} onPress={() => pickMake(m)} />)}
@@ -181,9 +169,15 @@ export function Search() {
         ) : null}
         <Rule />
         <Input
-          label="Delivery pin code" keyboardType="number-pad" inputMode="numeric" maxLength={6} placeholder="6 digits"
+          label="Delivery pin code" keyboardType="number-pad" inputMode="numeric" maxLength={6} placeholder={`6 digits, for example ${example}`}
           value={pincode} onChangeText={(v) => setPincode(v.replace(/\D/g, ''))}
-          hint={pin?.serviceable ? `${pin.area}, ${pin.city}. We deliver here.` : pin ? 'We are not in this pin code yet.' : 'We use it to find shops inside your delivery radius.'}
+          hint={
+            pin?.serviceable
+              ? `${pin.area}, ${pin.city}. We deliver here.`
+              : pin
+                ? `We are not in this pin code yet. We deliver in ${city}, for example ${example}.`
+                : `We use it to find shops inside your delivery radius. We deliver in ${city}, for example ${example}.`
+          }
         />
       </Panel>
 
@@ -227,7 +221,7 @@ export function Search() {
                       {p.fits ? (
                         <Btn size="sm" title="Check availability" busy={busy === `check-${p.id}`} disabled={Boolean(busy)} onPress={() => check(p)} />
                       ) : (
-                        <Chip tone="dash" label="Does not fit this vehicle" />
+                        <Chip tone="dash" label="Does not fit this car" />
                       )}
                     </Row>
                   </View>
@@ -235,11 +229,11 @@ export function Search() {
               ))}
             </Panel>
           ) : (
-            <Empty>{q ? `Nothing in the catalog matches “${q}” for this vehicle.` : 'No parts in this category for this vehicle yet.'} The launch catalog covers filters, brake pads, oils, batteries and spark plugs.</Empty>
+            <Empty>{q ? `Nothing in the catalog matches “${q}” for this car.` : 'No parts in this category for this car yet.'} The launch catalog covers filters, brake pads, oils, batteries and spark plugs.</Empty>
           )}
         </>
       ) : (
-        <Empty>Choose your vehicle and enter a pin code we deliver to. The parts that fit will show here.</Empty>
+        <Empty>Choose your car and enter a pin code we deliver to. The parts that fit will show here.</Empty>
       )}
     </Screen>
   );

@@ -1,11 +1,12 @@
 # How to use Parts Kart
 
-Parts Kart delivers car and bike spare parts from neighbourhood shops. This project has two things you can run, and they share one server and one set of data:
+Parts Kart delivers car spare parts from neighbourhood shops in Tumakuru. This project has three things you run together, and they share one server and one set of data:
 
+- **The API**: the server (Python, FastAPI) and its PostgreSQL database. Everything else talks to it.
 - **The website**: storefront for customers, Partner page for shops, rider page, admin dashboard.
-- **The Android app**: one app for customers and for shops (retailers), with ringing pings.
+- **The Android app**: one app for customers, shops (retailers) and riders, with ringing pings.
 
-Everything runs on your own computer. Payments, SMS and push services are stand-ins, and all data is made up. Nothing here charges money or messages a real phone.
+Everything runs on your own computer. Payments and SMS are stand-ins. The shop names are real Tumakuru shops, shown as demo listings: none of them has joined Parts Kart, and their stock, prices and answers are made up. Nothing here charges money. Phone notifications reach only phones where you installed the app yourself.
 
 All commands below are for PowerShell, run from the project folder (`parts-kart`). Use `npm.cmd`, not `npm`: Windows blocks the plain `npm` script.
 
@@ -13,13 +14,31 @@ All commands below are for PowerShell, run from the project folder (`parts-kart`
 
 ## 1. Start the server
 
-The website and the app both need this running.
+You need Docker Desktop (for the database) and Python 3.12 or newer. The first time only:
+
+```powershell
+npm.cmd run api:setup
+```
+
+Then, each time, in three steps. Start the database:
+
+```powershell
+npm.cmd run db:up
+```
+
+Start the API in one window and leave it open:
+
+```powershell
+npm.cmd run api
+```
+
+Start the website in a second window and leave it open:
 
 ```powershell
 npm.cmd run dev
 ```
 
-Leave that window open. Then open <http://localhost:3010/demo> in a browser. That page links to everything and lists the accounts you can sign in with.
+Then open <http://localhost:3010/demo> in a browser. That page links to everything and lists the accounts you can sign in with. If a page says "The Parts Kart API is not running", the second window is closed or failed: start it again.
 
 The first time, Windows may ask whether to allow Node.js through the firewall. Allow it on **private networks**, or your phone will not be able to reach the server.
 
@@ -29,12 +48,14 @@ The first time, Windows may ask whether to allow Node.js through the firewall. A
 
 | Who | Address | What you do there |
 |---|---|---|
-| Customer | <http://localhost:3010/search> | Pick a vehicle and pin code, search a part, watch "Checking shops", pay, track the order |
-| Shop (retailer) | <http://localhost:3010/partner> | Answer pings with Yes or No, pack orders, see payouts, upload a stock list |
-| Rider | <http://localhost:3010/rider> | Pick up with a photo and code, deliver, collect cash |
-| Admin | <http://localhost:3010/admin> | Order board, shops, catalog, hub stock, payouts, settings |
+| Customer | <http://localhost:3010/search> | Pick your car and pin code, search a part, watch "Checking shops", pay, track the order. Your profile and saved addresses are at <http://localhost:3010/account> |
+| Shop (retailer) | <http://localhost:3010/partner> | Answer pings with Yes or No, pack orders, see payouts, upload a stock list, set the shop's address and map pin |
+| Rider | <http://localhost:3010/rider> | Go on duty, share location, see the job on a map, pick up with a photo and code, deliver, collect cash |
+| Admin | <http://localhost:3010/admin> | Order board, live pings, garage, shops, riders, map, catalog, payouts, delivery areas, team, settings |
 
-**Signing in.** Every role signs in with a phone number and a 6 digit code. No SMS is sent here, so the login screen lists the seeded demo accounts and shows the code. Tap an account, then tap "Use it".
+**Signing in.** Customers, shops and riders sign in with a phone number and a 6 digit code. No SMS is sent here, so the login screen lists the seeded demo accounts and shows the code. Tap an account, then tap "Use it".
+
+**The admin team signs in differently**, with email and password: `admin@partskart.local` (everything) or `garage@partskart.local` (garage staff: orders, pings, garage, part requests, garage stock). The password is the `PK_SEED_ADMIN_PASSWORD` line in `apps/api/.env`. Five wrong passwords lock the sign-in for 15 minutes.
 
 **Quick tour.** On the demo page, under "One request for each path", press "Try it", then "Check availability". There is one ready-made request for each case: a shop's stock list has it, shops are asked by ping, the garage has it, nobody has it.
 
@@ -67,7 +88,7 @@ npm.cmd run app:preview
 ## 4. The app for customers
 
 1. Tap **Find a part**.
-2. Pick Car or Bike, then the make, model, year and fuel. Type the delivery pin code (try `411030`).
+2. Pick the make, model, year and fuel of your car. Type the delivery pin code (try `572101` or `572106`).
 3. Type the part name or OEM number, or tap a category. Tap **Check availability**.
 4. Watch the shops being asked. When one says Yes, the part is held for you for 10 minutes.
 5. Sign in, choose delivery to you or fitting at the garage, choose how to pay, and place the order.
@@ -79,7 +100,7 @@ npm.cmd run app:preview
 
 ## 5. The app for retailers
 
-1. Tap **I run a parts shop** and sign in as a shop, for example *Ganesh Motors, Budhwar Peth*.
+1. Tap **I run a parts shop** and sign in as a shop, for example *SRS Automobiles And Agro Spare, B H Road*.
 2. You land on **Pings**. Keep the app open at the counter; the screen stays on.
 
 There are four tabs:
@@ -109,7 +130,7 @@ When the customer pays for a part you said Yes to, the phone shows **"Order conf
 
 One phone can play both sides:
 
-1. In the app, sign in as the shop *Ganesh Motors*.
+1. In the app, sign in as the shop *SRS Automobiles And Agro Spare*.
 2. Go back to the first screen and tap **Find a part**.
 3. Under "Local build", tap **Ask the shops**, then **Check availability**.
 4. The phone rings. Tap the notification, then **Yes**.
@@ -118,9 +139,15 @@ One phone can play both sides:
 
 You can also be the customer on the website and the shop on the phone.
 
-### What the ping can and cannot do yet
+### What changed in the ping, and what it still needs
 
-Alerts arrive while the app is open, or was open a short while ago. They do **not** arrive once Android has fully closed the app. Ringing a closed phone needs Google's push service (Firebase), which needs your own Firebase account and an installed build of the app; it cannot work inside Expo Go. That part is not built.
+Three problems were fixed:
+
+- **The autopilot answered before you could.** Signing in as a shop now tells the server a person is answering for it: the demo autopilot leaves that shop's pings alone, including pings already waiting. Signing out hands the shop back to the autopilot.
+- **Pings seemed never to arrive.** The hourly limit (12 pings per shop) counted every message, including order confirmations, and a shop that hit it simply went quiet. Now only availability pings count, and the Pings tab says in plain words when and why a shop is not getting pings (closed, not approved, hourly limit). On the website, the Partner page used to stop checking for pings when its browser tab was in the background; it now keeps checking, can show computer notifications, and remembers that the ringer is on.
+- **No ring with the app closed.** The server now sends real push notifications (through Expo to Google's Firebase), with the ping sound and a reminder after 40 seconds, to every phone the app has registered.
+
+The last one needs one thing from you: an installed build of the app with your own Expo and Firebase accounts (see `apps/mobile/README.md`). Inside Expo Go, Android cannot receive pushes, so there the ping still rings only while the app is open.
 
 ---
 
@@ -136,7 +163,7 @@ Alerts arrive while the app is open, or was open a short while ago. They do **no
 npm.cmd run test:e2e
 ```
 
-This runs 69 checks over the whole flow in about two minutes, and resets the demo data.
+This runs 97 checks over the whole flow in about three minutes, and resets the demo data. `npm.cmd run test:api` runs the API's own unit tests.
 
 ---
 
@@ -167,10 +194,12 @@ This step has not been run, because it needs your Expo sign-in.
 | What you see | What to do |
 |---|---|
 | `npm.ps1 cannot be loaded because running scripts is disabled` | Type `npm.cmd` instead of `npm`. |
-| The server will not start, port 3010 is in use | It is already running in another window. Use that one, or close it first. |
+| The server will not start, port 3010 or 8000 is in use | It is already running in another window. Use that one, or close it first. |
+| A page says "The Parts Kart API is not running" | Start it with `npm.cmd run api`. If that fails with a database error, run `npm.cmd run db:up` and check Docker Desktop is running. |
+| You cannot sign in to Admin | Use the email and password, not a phone number. The password is in `apps/api/.env`. |
 | The app says it can't reach the server | Check the phone is on the same Wi-Fi, the server window is still open, and Node.js is allowed through Windows Firewall on private networks. Then set the address by hand with "Change". |
 | Expo Go says the project needs a newer version | Update Expo Go from the Play Store. |
-| No ping arrives at the shop | The shop must be Open, near the customer's pin code, and dealing in that part's brand. Use the "Ask the shops" request with *Ganesh Motors* to be sure. |
+| No ping arrives at the shop | The shop must be Open, near the customer's pin code, and dealing in that part's brand. Use the "Ask the shops" request with *SRS Automobiles And Agro Spare* to be sure. |
 | The ping arrives but makes no sound | In the Shop tab, switch on "Ring and vibrate until I answer", press "Send a test alert", and check the phone's notification permission and volume. |
 | You were signed out | The demo data was reset. Sign in again. |
 | The browser preview of the app does not show a change you made | Stop `app:preview` and start it again. |
@@ -182,8 +211,9 @@ This step has not been run, because it needs your Expo sign-in.
 ```
 parts-kart/
   HOW-TO-USE.md      this guide
-  apps/web/          the website and the server (Next.js). Its README has the technical detail.
-  apps/mobile/       the Android app (Expo, React Native)
+  apps/api/          the server: FastAPI + PostgreSQL. Its README has the technical detail.
+  apps/web/          the website (Next.js). It passes /api on to apps/api.
+  apps/mobile/       the Android app (Expo, React Native): customers, shops and riders
   docs/              the project plan
 ```
 

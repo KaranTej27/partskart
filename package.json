@@ -1,7 +1,7 @@
 {
   "name": "parts-kart",
   "private": true,
-  "description": "Parts Kart. The app lives in apps/web; these scripts run it from the repository root.",
+  "description": "Parts Kart. Website in apps/web, API in apps/api (FastAPI + PostgreSQL), Android app in apps/mobile.",
   "scripts": {
     "dev": "npm --prefix apps/web run dev -- --port 3010",
     "build": "npm --prefix apps/web run build",
@@ -9,6 +9,10 @@
     "lint": "npm --prefix apps/web run lint",
     "test:e2e": "npm --prefix apps/web run test:e2e",
     "app": "npm --prefix apps/mobile run start",
-    "app:preview": "npm --prefix apps/mobile run web:preview"
+    "app:preview": "npm --prefix apps/mobile run web:preview",
+    "db:up": "docker compose up -d db",
+    "api:setup": "cd apps/api && python -m venv .venv && .venv\\Scripts\\python -m pip install -r requirements.txt",
+    "api": "cd apps/api && .venv\\Scripts\\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000",
+    "test:api": "cd apps/api && .venv\\Scripts\\python -m pytest -q"
   }
 }

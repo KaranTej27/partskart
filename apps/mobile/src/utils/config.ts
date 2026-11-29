@@ -1,6 +1,7 @@
 /**
  * What the app remembers between launches: which server it talks to, who is signed in on each
- * side (customer and shop are separate sign-ins), and whether pings ring out loud.
+ * side (customer, shop and rider are separate sign-ins), whether pings ring out loud, and the
+ * push token this phone last registered, so signing out can take it off the server again.
  */
 
 import Constants from 'expo-constants';
@@ -14,11 +15,14 @@ export type Config = {
   server: string;
   customerToken: string | null;
   shopToken: string | null;
+  riderToken: string | null;
   ring: boolean;
+  /** The Expo push token registered with the server, if any. */
+  pushToken: string | null;
 };
 
 const KEY = 'pk.config.v1';
-const DEFAULTS: Config = { server: '', customerToken: null, shopToken: null, ring: true };
+const DEFAULTS: Config = { server: '', customerToken: null, shopToken: null, riderToken: null, ring: true, pushToken: null };
 
 function load(): Config {
   try {

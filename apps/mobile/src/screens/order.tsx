@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Login } from '@/components/login';
 import { PartIcon, PartLine } from '@/components/part-line';
+import { placeUrl, StaticMap } from '@/components/static-map';
 import { B, Btn, Chip, Choice, Empty, ErrorNote, Facts, H1, H2, Link2, Loading, LocalNote, Mono, Panel, Row, Screen, Small, Soft, Stack2, T } from '@/components/ui';
 import { useAction, useNow, usePoll } from '@/hooks/use-api';
 import { colors, space } from '@/theme';
@@ -120,6 +121,22 @@ export function OrderTracking({ code }: { code: string }) {
           </Mono>
         ) : null}
       </Panel>
+
+      {o.riderLocation ? (
+        <Panel>
+          <Row between>
+            <H2 style={{ flex: 1 }}>About {o.riderLocation.minutes} min away</H2>
+            {o.riderLocation.source === 'estimate' ? <Chip tone="soft" label="estimate" /> : null}
+          </Row>
+          <StaticMap
+            pins={[{ label: 'R', lat: o.riderLocation.lat, lng: o.riderLocation.lng }, { label: 'D', lat: o.destination?.lat, lng: o.destination?.lng }]}
+            label={`Map of ${o.rider ?? 'the rider'} and your delivery point`}
+            legend={`R ${o.rider ?? 'rider'} · D you`}
+            link={placeUrl(o.riderLocation.lat, o.riderLocation.lng)}
+          />
+          <Mono style={{ color: colors.soft }}>{o.riderLocation.km} km to go · position from {timeOf(o.riderLocation.at)}</Mono>
+        </Panel>
+      ) : null}
 
       {o.status === 'AT_GARAGE' ? (
         <Panel strong>

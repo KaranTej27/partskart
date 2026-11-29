@@ -10,9 +10,10 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api, rupees, useAction } from '@/lib/client/api'
 import { Btn, Chip, ErrorNote, Field, Loading, PartIcon, type PartDto } from '@/components/pk/ui'
+import { useSiteConfig } from '@/components/pk/map'
 import { CustomerShell, savedVehicle, useCustomer, VEHICLE_KEY } from './shell'
 
-type Vehicle = { id: number; kind: 'car' | 'bike'; make: string; model: string; yearFrom: number; yearTo: number; fuels: string[] }
+type Vehicle = { id: number; kind: 'car'; make: string; model: string; yearFrom: number; yearTo: number; fuels: string[] }
 type Category = { id: number; slug: string; name: string }
 type Pin = { pincode: string; serviceable: boolean; area?: string; city?: string; zone?: string }
 type Result = PartDto & { fits: boolean }
@@ -23,9 +24,9 @@ function Search() {
   const router = useRouter()
   const params = useSearchParams()
   const { me } = useCustomer()
+  const site = useSiteConfig()
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
-  const [kind, setKind] = useState<'car' | 'bike'>('car')
   const [make, setMake] = useState('')
   const [vehicleId, setVehicleId] = useState(0)
   const [year, setYear] = useState(0)
@@ -48,7 +49,6 @@ function Search() {
       const v = Number(params.get('v')) || saved?.v || 0
       const found = out.vehicles.find(x => x.id === v)
       if (found) {
-        setKind(found.kind)
         setMake(found.make)
         setVehicleId(found.id)
         const y = Number(params.get('y')) || saved?.y || found.yearTo
@@ -67,8 +67,8 @@ function Search() {
   }, [])
 
   const vehicle = vehicles?.find(v => v.id === vehicleId)
-  const makes = useMemo(() => [...new Set((vehicles ?? []).filter(v => v.kind === kind).map(v => v.make))], [vehicles, kind])
-  const models = (vehicles ?? []).filter(v => v.kind === kind && v.make === make)
+  const makes = useMemo(() => [...new Set((vehicles ?? []).map(v => v.make))], [vehicles])
+  const models = (vehicles ?? []).filter(v => v.make === make)
   const years = vehicle ? Array.from({ length: vehicle.yearTo - vehicle.yearFrom + 1 }, (_, i) => vehicle.yearTo - i) : []
 
   // Pin code: is it inside a zone we serve?
@@ -124,11 +124,6 @@ function Search() {
 
   if (!vehicles) return <Loading label='Loading the catalog' />
 
-  const pickKind = (k: 'car' | 'bike') => {
-    setKind(k)
-    setMake('')
-    setVehicleId(0)
-  }
   const pickModel = (id: number) => {
     const v = vehicles.find(x => x.id === id)
     setVehicleId(id)
@@ -142,17 +137,11 @@ function Search() {
     <div className='k-stack k-stack--lg'>
       <div className='k-stack' style={{ gap: 8 }}>
         <h1 className='k-h1'>Find a part</h1>
-        <p className='k-lede'>Tell us the vehicle and where you are. We check the shops near you and bring it over.</p>
+        <p className='k-lede'>Tell us your car and where you are. We check the shops near you and bring it over.</p>
       </div>
 
       <section className='k-panel k-stack' aria-label='Your vehicle'>
-        <div className='k-row k-row--between'>
-          <h2 className='k-h2'>Your vehicle</h2>
-          <div className='k-seg' role='group' aria-label='Vehicle type'>
-            <button type='button' aria-pressed={kind === 'car'} onClick={() => pickKind('car')}>Car</button>
-            <button type='button' aria-pressed={kind === 'bike'} onClick={() => pickKind('bike')}>Bike or scooter</button>
-          </div>
-        </div>
+        <h2 className='k-h2'>Your car</h2>
         <div className='k-grid2 k-grid2--fold'>
           <Field label='Make'>
             <select className='k-select' value={make} onChange={e => { setMake(e.target.value); setVehicleId(0) }}>
@@ -183,7 +172,7 @@ function Search() {
         <div className='k-grid2 k-grid2--fold' style={{ alignItems: 'end' }}>
           <Field label='Delivery pin code'>
             <input
-              className='k-input k-num' inputMode='numeric' maxLength={6} placeholder='6 digits' autoComplete='postal-code'
+              className='k-input k-num' inputMode='numeric' maxLength={6} placeholder={site?.examplePincode ? `For example ${site.examplePincode}` : '6 digits'} autoComplete='postal-code'
               value={pincode} onChange={e => setPincode(e.target.value.replace(/\D/g, ''))}
             />
           </Field>

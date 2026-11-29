@@ -8,15 +8,15 @@ web
 
 ## Stack
 
-Static HTML/CSS/JS for the landing page (user's choice). The product itself is planned as Next.js + NestJS (see PROJECT_PLAN.md in the user's files); the landing page should port into `apps/web` later.
+Website: Next.js (`apps/web`). API: Python FastAPI with PostgreSQL (`apps/api`). Android app: Expo (`apps/mobile`) for customers, shops and riders. Maps: Google Maps Platform.
 
 ## Users
 
-Primary: vehicle owners (car and bike) and B2B mechanics inside one city who need a specific spare part fast. Secondary: neighbourhood spare parts shops, who join as supply partners and answer Yes/No pings in the Partner app.
+Primary: car owners and B2B mechanics inside one city who need a specific spare part fast. Secondary: neighbourhood spare parts shops, who join as supply partners and answer Yes/No pings in the Partner app.
 
 ## Product Purpose
 
-Parts Kart delivers car and bike spare parts inside a city in about an hour. Parts come from neighbourhood spare parts shops. A company-run flagship garage in each city fits parts, keeps buffer stock, and steps in when no shop can supply.
+Parts Kart delivers car spare parts inside a city in about an hour. Parts come from neighbourhood spare parts shops. A company-run flagship garage in each city fits parts, keeps buffer stock, and steps in when no shop can supply.
 
 ## Positioning
 
@@ -31,7 +31,9 @@ Most local shops keep no digital stock list, so Parts Kart asks them directly: t
 - Payment: Razorpay (UPI, cards, netbanking) and cash on delivery. Pickup checked by photo + OTP.
 - Shop payout daily: catalog price minus commission. Phone numbers hidden both ways.
 - Launch catalog: filters, brake pads, oils, batteries, spark plugs for the 20 most common models in the pilot city. Parts outside the catalog go through "Request a part" to the hub's technical desk.
-- Undecided: pilot city and first zone, who builds it, commission rate, catalog prices.
+- Cars only: the bike / two-wheeler option was removed from the catalog, the apps and the API.
+- Demo city: Tumakuru (Tumkur), with real shop names shown as demo listings and made-up stock.
+- Undecided: whether Tumakuru is the real pilot city, commission rate, catalog prices.
 
 ## Brand Commitments
 

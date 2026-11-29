@@ -65,11 +65,6 @@ const AUDIENCE = [
     setting: 'Door or garage fit'
   },
   {
-    name: 'Bike owners',
-    fact: 'Two-wheeler parts from the same neighbourhood shops, on the same one-hour target.',
-    setting: 'Same catalogue'
-  },
-  {
     name: 'Mechanics',
     fact: 'Order by OEM number for the car on your ramp. A rider brings it to your workshop.',
     setting: 'No leaving the bay'
@@ -198,7 +193,7 @@ export default function PartsKartScroll() {
             <div className='hero' data-sc-cue='0 0.1 0'>
               <h1 className='hero__title'>Spare parts from shops near you, in about an hour.</h1>
               <p className='hero__lede'>
-                Parts Kart finds the exact part for your car or bike in a shop around the corner, and gets it to you.
+                Parts Kart finds the exact part for your car in a shop around the corner, and gets it to you.
               </p>
               <a className='btn' href='/search'>Find a part</a>
             </div>

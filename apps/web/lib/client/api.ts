@@ -33,7 +33,7 @@ export async function api<T = Record<string, unknown>>(path: string, body?: unkn
  * Keep one resource fresh. Stands in for the Socket.IO channel in the plan: the "Checking shops"
  * screen, the Partner app and the order board all update without a refresh.
  */
-export function usePoll<T>(path: string | null, everyMs = 1500) {
+export function usePoll<T>(path: string | null, everyMs = 1500, opts: { background?: boolean } = {}) {
   // The result remembers which path it belongs to, so a new path never shows the old one's data.
   const [res, setRes] = useState<{ path: string; data: T | null; error: ApiFail | null; skew: number } | null>(null)
   const alive = useRef(true)
@@ -54,14 +54,21 @@ export function usePoll<T>(path: string | null, everyMs = 1500) {
     alive.current = true
     if (!path) return
     load()
+    // Screens that must not miss anything (the Partner app's pings) keep asking while the tab is in
+    // the background; the rest pause to save battery. Coming back to the tab always refreshes at once.
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') load()
+      if (opts.background || document.visibilityState === 'visible') load()
     }, everyMs)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       alive.current = false
       clearInterval(t)
+      document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [path, everyMs, load])
+  }, [path, everyMs, load, opts.background])
 
   const mine = res && res.path === path ? res : null
   return { data: mine?.data ?? null, error: mine?.error ?? null, reload: load, skew: mine?.skew ?? 0, loading: Boolean(path) && !mine }

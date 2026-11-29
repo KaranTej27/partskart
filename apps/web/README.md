@@ -1,6 +1,6 @@
 # Parts Kart, local build
 
-Car and bike spare parts from neighbourhood shops, in about an hour. This folder holds the landing page and a working local version of the whole product described in [`docs/PROJECT_PLAN.md`](../../docs/PROJECT_PLAN.md): the customer storefront, the Partner app, the rider page and the admin dashboard, with the ping engine behind them.
+Car spare parts from neighbourhood shops, in about an hour. This folder holds the landing page and a working local version of the whole product described in [`docs/PROJECT_PLAN.md`](../../docs/PROJECT_PLAN.md): the customer storefront, the Partner app, the rider page and the admin dashboard, with the ping engine behind them.
 
 Everything runs on one machine. There is nothing to sign up for and no keys to set.
 
@@ -8,34 +8,23 @@ For a plain walkthrough of the website and the Android app, read [`HOW-TO-USE.md
 
 ## Run it
 
-From the repository root (two folders up from here):
+The backend is now the Python API in [`apps/api`](../api) (FastAPI + PostgreSQL); this site forwards every `/api/*` request to it (`PK_API_URL`, default `http://127.0.0.1:8000`). From the repository root:
+
+```powershell
+npm.cmd run db:up
+```
+
+```powershell
+npm.cmd run api
+```
 
 ```powershell
 npm.cmd run dev
 ```
 
-That starts the app on port 3010. In PowerShell use `npm.cmd`, not `npm`: Windows blocks the `npm.ps1` script by default ("running scripts is disabled on this system"), and `npm.cmd` is not affected. The root `package.json` only forwards `dev`, `build`, `start`, `lint` and `test:e2e` to this folder. On a fresh clone, run `npm.cmd --prefix apps/web install` once first.
+The first time, run `npm.cmd run api:setup` and `npm.cmd --prefix apps/web install`. Then open <http://localhost:3010/demo>. See [`HOW-TO-USE.md`](../../HOW-TO-USE.md) for the walkthrough and [`apps/api/README.md`](../api/README.md) for the server.
 
-Only one dev server can run at a time. If it is already running, for example in the Claude preview pane, a second start fails; stop the first one.
-
-Then open <http://localhost:3010/demo>. That page links to all four interfaces, lists the seeded accounts and gives one ready-made request for each path through the system. `http://partskart.localhost:3010` works too, if you want a name instead of plain localhost.
-
-Needs Node 24 or newer (the database uses Node's built-in `node:sqlite`).
-
-| Address | What it is |
-|---|---|
-| `/` | Landing page |
-| `/search` | Storefront: vehicle, pin code, search, "Checking shops", checkout, tracking |
-| `/orders`, `/order/PK-…` | A customer's orders and live tracking |
-| `/request` | "Request a part", for anything outside the catalog |
-| `/partner` | Partner app: pings, orders, payouts, stock list upload |
-| `/partner/join` | Shop onboarding, the three questions that decide Type A or Type B |
-| `/p/…` | The Yes or No card opened from the backup SMS |
-| `/rider`, `/r/…` | Rider's jobs, and one job opened from its SMS link |
-| `/admin` | Order board, live pings, shops, catalog, match review, part requests, hub stock, garage, zones, settlement, reports, outbox, settings |
-| `/demo` | Local guide, autopilot switch, timing presets, outbox, reset |
-
-Signing in is by phone number and a one-time code, as in the plan. No SMS is sent here, so the login screen shows the code and lists the seeded accounts. Each role has its own session, so customer, shop, rider and admin can all be open in tabs of one browser.
+`lib/server/` and `lib/db/` hold the previous TypeScript backend on SQLite. Nothing calls it any more; it is kept only as the rollback path until the Python backend is signed off, then it should be deleted.
 
 ## Check it
 
@@ -43,7 +32,7 @@ Signing in is by phone number and a one-time code, as in the plan. No SMS is sen
 npm.cmd run test:e2e
 ```
 
-With the dev server running, this walks 69 checks over HTTP: the five availability paths end to end, a Type A shop saying No on confirm, a wrong part at pickup moving to the backup shop, hold expiry, refunds, the garage path, onboarding, stock list import and review, the catalog editor and the daily payout. It resets the demo database before and after, and takes about two minutes.
+With the API and the dev server running, this walks 97 checks over HTTP (team login and roles, profiles, the rider app flow and live location are covered too): the five availability paths end to end, a Type A shop saying No on confirm, a wrong part at pickup moving to the backup shop, hold expiry, refunds, the garage path, onboarding, stock list import and review, the catalog editor and the daily payout. It resets the demo database before and after, and takes about two minutes.
 
 `npm run lint` and `npm run build` both pass.
 
@@ -57,15 +46,15 @@ The outside services are not connected. Each has a local stand-in:
 |---|---|
 | Razorpay | A payment window with "succeeds" and "fails". Payouts are recorded; no money moves. |
 | MSG91 | Login codes shown on screen. Every SMS is written to the outbox. |
-| Firebase Cloud Messaging | The Partner page polls every second and can ring out loud. |
-| Google Maps | Plain map links for the rider. No live rider location. |
-| PostgreSQL with PostGIS, Prisma | One SQLite file, `.data/partskart.db`, with the plan's tables. Distance is worked out in code. |
-| Redis with BullMQ, the worker process | One `tick()` function that runs every second inside the web server. |
+| Firebase Cloud Messaging | Real pushes through Expo push (which uses FCM) to installed Android builds. The Partner web page polls every second, also in a background tab, rings and can show computer notifications. |
+| Google Maps | Google Maps Platform through `apps/api` (Places, Geocoding, Routes, Static Maps) and the Maps JavaScript API on the website, once keys are set. Live rider location comes from the rider's phone. Without keys: coordinates and links, travel times labelled as estimates. |
+| PostgreSQL with PostGIS, Prisma | PostgreSQL 17 (Docker) with Alembic migrations, from `apps/api`. Shop radius distance is worked out in code. |
+| Redis with BullMQ, the worker process | One `tick()` that runs every second on a thread inside the API. |
 | Socket.IO | Screens poll every second or two. |
-| NestJS API | Route handlers under `/api`, one module per backend module in the plan. |
-| Expo Partner app | The same three screens as a phone-sized web page. |
+| NestJS API | FastAPI (`apps/api`), one module per backend module in the plan; this site forwards `/api` to it. |
+| Expo Partner app | The Android app in `apps/mobile` (customers, shops, riders), plus the same screens as phone-sized web pages. |
 
-All data is made up by `lib/server/seed.ts`: a Pune zone with 17 pin codes, 20 vehicle models, about 130 parts in the five launch categories, 19 shops plus the hub, 5 riders and a few days of order history. Pune is there only because map links need real coordinates. The pilot city, the commission rate (12% as a placeholder) and the catalog prices are still open decisions.
+Demo data comes from `apps/api/app/seed.py`: Tumakuru with 8 pin codes in 2 zones, 12 car models, 145 parts in the five launch categories, 22 real Tumakuru shop names (demo listings with made-up stock) plus the hub, 5 riders and a few days of order history. The pilot city, the commission rate (12% as a placeholder) and the catalog prices are still open decisions.
 
 ### Autopilot
 

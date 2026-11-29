@@ -1,0 +1,10 @@
+# Parts Kart API. Install with: python -m pip install -r requirements.txt
+fastapi>=0.115
+uvicorn[standard]>=0.30
+psycopg[binary]>=3.2
+psycopg-pool>=3.2
+sqlalchemy>=2.0      # used by Alembic only
+alembic>=1.13
+openpyxl>=3.1        # .xlsx stock lists
+httpx>=0.27          # Google Maps and Expo push calls
+pytest>=8

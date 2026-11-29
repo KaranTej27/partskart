@@ -1,5 +1,7 @@
 /** Browser preview of the app: the same alerts with web notifications and a beep. */
 
+export type AlertKind = 'ring' | 'update';
+
 let audio: AudioContext | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -32,7 +34,11 @@ export async function setupAlerts(): Promise<boolean> {
   }
 }
 
-export async function notify(title: string, body: string, url: string) {
+export async function alertsAllowed(): Promise<boolean> {
+  return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+}
+
+export async function notify(title: string, body: string, url: string, _kind: AlertKind = 'update') {
   try {
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body, tag: url });
   } catch {}

@@ -22,9 +22,9 @@ const mono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Parts Kart · Car and bike spare parts in about an hour',
+  title: 'Parts Kart · Car spare parts in about an hour',
   description:
-    'Spare parts for your car or bike from shops near you, delivered in about an hour. Scroll the engine apart to see which parts are in the launch catalogue.'
+    'Spare parts for your car from shops near you, delivered in about an hour. Scroll the engine apart to see which parts are in the launch catalogue.'
 }
 
 export const viewport: Viewport = {

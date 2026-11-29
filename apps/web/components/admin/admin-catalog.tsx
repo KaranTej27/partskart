@@ -53,7 +53,7 @@ export function Catalog() {
     setDraft(d => (d ? { ...d, fitment: [...d.fitment.filter(f => f.vehicleId !== v.id), ...(fuel ? [{ vehicleId: v.id, fuel }] : [])] } : d))
 
   return (
-    <Section title='Catalog' lede='Every part has one selling price, at or below its MRP. Shops answer Yes or No and never quote; the price here is what the customer pays.' aside={<Btn size='sm' onClick={() => setDraft({ ...EMPTY })}>New part</Btn>}>
+    <Section title='Parts catalog' lede='Every part has one selling price, at or below its MRP. Shops answer Yes or No and never quote; the price here is what the customer pays.' aside={<Btn size='sm' onClick={() => setDraft({ ...EMPTY })}>New part</Btn>}>
       {draft ? (
         <div className='k-panel k-stack' style={{ borderColor: 'var(--k-ink)', borderWidth: 2 }}>
           <h2 className='k-h2'>{draft.id ? 'Edit part' : 'New part'}</h2>
@@ -149,7 +149,7 @@ export function Matches() {
       await reload()
     })
   return (
-    <Section title='Match review' lede='Lines from shop stock lists that the importer could not match with confidence. Your choice is saved for that shop, so its next upload matches by itself.'>
+    <Section title='Stock list review' lede='Lines from shops’ uploaded stock lists that could not be matched to a catalog part with confidence. Pick the right part once; the choice is saved for that shop, so its next upload matches by itself.'>
       <ErrorNote>{error}</ErrorNote>
       {data.rows.length ? data.rows.map(r => {
         const picked = choice[r.id] ?? r.suggestedId
@@ -242,7 +242,7 @@ export function HubStock() {
   const save = (partId: number, quantity: number) => run(`h-${partId}`, async () => { await api('/admin/hub', { partId, quantity }); setQty(q => ({ ...q, [partId]: '' })); await reload() })
   const have = new Set(data.stock.map(s => s.partId))
   return (
-    <Section title='Hub stock' lede='The flagship garage’s own buffer stock. It is exact and live, so the hub can answer at once and is the fallback when no shop can supply.'>
+    <Section title='Garage stock' lede='The flagship garage’s own buffer stock (the hub). It is exact and live, so the garage can answer at once and is the fallback when no shop can supply.'>
       <ErrorNote>{error}</ErrorNote>
       <div className='k-panel k-stack'>
         <Field label='Add a part to the shelf'>
@@ -287,7 +287,7 @@ export function Zones() {
   const { busy, error, run } = useAction()
   if (!data) return <Loading />
   return (
-    <Section title='Zones and pin codes' lede='The city is data, not code. A customer’s pin code maps to a zone; shops inside the zone’s radius of the customer are the ones we ask.'>
+    <Section title='Delivery areas' lede='The pin codes we deliver to, grouped into zones. We ask shops within the zone’s radius of the customer. A new pin code without coordinates is placed with Google geocoding.'>
       <ErrorNote>{error}</ErrorNote>
       <LocalNote><b>Demo data.</b> The pilot city and its first zone are still undecided. {data.cities.map(c => c.name).join(', ')} is seeded here only so there is something to run.</LocalNote>
       {data.zones.map(z => (
@@ -360,7 +360,7 @@ export function Settings() {
       setTimeout(() => setSaved(false), 2500)
     })
   return (
-    <Section title='Settings' lede='The plan’s starting values. They are meant to be tuned during the pilot.'>
+    <Section title='Settings' lede='How pings, holds and payouts behave. These are the plan’s starting values, meant to be tuned during the pilot. Autopilot is for the local demo only.'>
       <div className='k-panel k-stack'>
         <div className='k-grid2 k-grid2--fold'>
           {FIELDS.map(([key, label, hint]) => (

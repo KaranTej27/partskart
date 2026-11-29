@@ -10,12 +10,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Login } from '@/components/login';
 import { PartLine } from '@/components/part-line';
-import { B, Bar, Btn, Chip, Choice, ErrorNote, Facts, H1, H2, Input, Loading, LocalNote, Mono, Panel, Row, Screen, Small, Soft } from '@/components/ui';
+import { B, Bar, Btn, Chip, Choice, ErrorNote, Facts, H1, H2, Input, Loading, LocalNote, Mono, Panel, Row, Screen, Small, Soft, T } from '@/components/ui';
 import { useAction, useNow, usePoll } from '@/hooks/use-api';
 import { colors, mono, radius, space } from '@/theme';
 import { api, clock, rupees } from '@/utils/api';
 import { useConfig } from '@/utils/config';
-import type { RequestState } from '@/utils/types';
+import type { CustomerProfile, RequestState } from '@/utils/types';
 
 const SLOT_WORD: Record<string, string> = { PENDING: 'Asked', YES: 'Yes', NO: 'No', EXPIRED: 'No answer' };
 
@@ -61,20 +61,28 @@ const PAYMENTS = [['upi', 'UPI'], ['card', 'Card'], ['netbanking', 'Netbanking']
 function Checkout({ s, now }: { s: RequestState; now: number }) {
   const cfg = useConfig();
   const offer = s.offer!;
-  const { data: me, reload: reloadMe } = usePoll<{ user: { name: string } | null }>(cfg.customerToken ? '/auth/me?realm=customer' : null, 60_000, 'customer');
+  const { data: me, reload: reloadMe } = usePoll<CustomerProfile>(cfg.customerToken ? '/profile?realm=customer' : null, 60_000, 'customer');
   const [delivery, setDelivery] = useState<'door' | 'garage'>('door');
   const [payment, setPayment] = useState<(typeof PAYMENTS)[number][0]>('upi');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  /** A saved address id, or 'new' to type one. Null until the customer picks: the default is used. */
+  const [picked, setPicked] = useState<number | 'new' | null>(null);
   const [sheet, setSheet] = useState<{ id: number; amount: number; ref: string } | null>(null);
   const { busy, error, run } = useAction();
   const left = s.holdUntil && now ? Date.parse(s.holdUntil) - now : 1;
-  const knownName = me?.user?.name ?? '';
+  const knownName = me?.name ?? '';
   const fullName = name || knownName;
+  // A saved address must be in the pin code this part was checked for.
+  const usable = (me?.addresses ?? []).filter((a) => a.pincode === s.pincode);
+  const elsewhere = (me?.addresses.length ?? 0) - usable.length;
+  const chosen: number | 'new' = picked !== null && (picked === 'new' || usable.some((a) => a.id === picked)) ? picked : (usable.find((a) => a.isDefault)?.id ?? usable[0]?.id ?? 'new');
+  const door = delivery === 'door';
 
   const place = (paymentId?: number) =>
     run('place', async () => {
-      const out = await api<{ code: string }>('/orders', { requestId: s.id, delivery, payment, paymentId, name: fullName, address });
+      const where = door && chosen !== 'new' ? { addressId: chosen } : { address };
+      const out = await api<{ code: string }>('/orders', { requestId: s.id, delivery, payment, paymentId, name: fullName, ...where });
       router.replace(`/order/${out.code}`);
     });
 
@@ -136,11 +144,25 @@ function Checkout({ s, now }: { s: RequestState; now: number }) {
           <Choice title="Deliver to me" sub="A rider brings it to your door or your workshop." selected={delivery === 'door'} onPress={() => setDelivery('door')} />
           <Choice title="Deliver and fit at the garage" sub="The rider takes it to the Parts Kart garage. You pick a fitting slot." selected={delivery === 'garage'} onPress={() => setDelivery('garage')} />
           {knownName ? null : <Input label="Your name" autoComplete="name" value={name} onChangeText={setName} />}
-          {delivery === 'door' ? (
+          {door && usable.length ? (
+            <>
+              <T style={{ fontWeight: '600' }}>Deliver to</T>
+              {usable.map((a) => (
+                <Choice key={a.id} title={a.label} sub={a.line} selected={chosen === a.id} onPress={() => setPicked(a.id)} />
+              ))}
+              <Choice title="A new address" sub="Type it below" selected={chosen === 'new'} onPress={() => setPicked('new')} />
+            </>
+          ) : null}
+          {door && chosen === 'new' ? (
             <Input
               label="Delivery address" multiline placeholder="Flat or shop number, street, landmark" autoComplete="street-address"
               value={address} onChangeText={setAddress} hint={`In ${s.area}, pin code ${s.pincode}.`}
             />
+          ) : null}
+          {door && elsewhere > 0 ? (
+            <Small>
+              {elsewhere === 1 ? 'One saved address is' : `${elsewhere} saved addresses are`} outside pin code {s.pincode}, where this part was checked. To use {elsewhere === 1 ? 'it' : 'one'}, check availability again for that pin code.
+            </Small>
           ) : null}
           <H2 style={{ marginTop: space.sm }}>How do you want to pay?</H2>
           <View style={styles.pays}>
@@ -151,7 +173,7 @@ function Checkout({ s, now }: { s: RequestState; now: number }) {
           <ErrorNote>{error}</ErrorNote>
           <Btn
             title={payment === 'cod' ? `Place order, pay ${rupees(offer.price)} ${delivery === 'garage' ? 'at the garage' : 'in cash'}` : `Pay ${rupees(offer.price)}`}
-            busy={busy === 'pay' || busy === 'place'} disabled={!fullName || (delivery === 'door' && address.trim().length < 6)} onPress={pay}
+            busy={busy === 'pay' || busy === 'place'} disabled={!fullName || (door && chosen === 'new' && address.trim().length < 6)} onPress={pay}
           />
           <Small>One catalog price, whichever shop supplies it. Payment goes through Parts Kart.</Small>
         </Panel>

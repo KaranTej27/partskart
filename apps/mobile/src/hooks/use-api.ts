@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { api, ApiFail, type Realm } from '@/utils/api';
+import { api, ApiFail, checkHealth, type Health, type Realm } from '@/utils/api';
 
 /**
  * Ask the server again every second or two. This is what keeps "Checking shops", tracking and the
@@ -37,6 +37,23 @@ export function usePoll<T>(path: string | null, everyMs = 1500, realm?: Realm) {
 
   const mine = res && res.path === path ? res : null;
   return { data: mine?.data ?? null, error: mine?.error ?? null, reload: load, skew: mine?.skew ?? 0 };
+}
+
+/** Ask the server's /health every few seconds. Null until the first answer for this address. */
+export function useHealth(base: string, everyMs = 5000): Health | null {
+  const [res, setRes] = useState<{ base: string; health: Health } | null>(null);
+  useEffect(() => {
+    if (!base) return;
+    let live = true;
+    const check = () => checkHealth(base).then((health) => live && setRes({ base, health }));
+    check();
+    const t = setInterval(check, everyMs);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [base, everyMs]);
+  return res?.base === base ? res.health : null;
 }
 
 // One shared clock for every countdown.

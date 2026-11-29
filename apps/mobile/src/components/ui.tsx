@@ -173,6 +173,34 @@ export function Choice({ title, sub, selected, onPress, style }: { title: string
   );
 }
 
+/** A box to tick, for things the person must confirm, such as cash collected. */
+export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: value }}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [styles.choice, value && styles.choiceOn, pressed && styles.pressed]}>
+      <View style={[styles.box, value && styles.boxOn]}>{value ? <Text style={styles.tick}>✓</Text> : null}</View>
+      <Text style={[styles.choiceTitle, styles.flex]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A short list of plain sentences. */
+export function Bullets({ items, onInk }: { items: string[]; onInk?: boolean }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {items.map((item) => (
+        <View key={item} style={[styles.row, { gap: space.sm, alignItems: 'flex-start' }]}>
+          <Text style={[styles.t, onInk && styles.onInk]}>•</Text>
+          <Text style={[styles.t, styles.flex, onInk && styles.onInk]}>{item}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function Toggle({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
   return (
     <View style={[styles.row, styles.between, { gap: space.md }]}>
@@ -260,6 +288,9 @@ const styles = StyleSheet.create({
   choiceTitle: { fontSize: 16, fontWeight: '600', color: colors.ink },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.lineStrong },
   radioOn: { borderColor: colors.ink, backgroundColor: colors.ink },
+  box: { width: 22, height: 22, borderRadius: 4, borderWidth: 1.5, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' },
+  boxOn: { borderColor: colors.ink, backgroundColor: colors.ink },
+  tick: { color: '#ffffff', fontSize: 14, lineHeight: 16, fontWeight: '700' },
 
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
   barFill: { height: 4, backgroundColor: colors.ink },

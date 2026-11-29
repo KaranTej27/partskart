@@ -1,0 +1,25 @@
+# Local PostgreSQL for the Parts Kart API (apps/api).
+#   docker compose up -d db
+# Credentials come from the environment (see apps/api/.env.example); the defaults below are for a
+# throwaway local database only and are bound to 127.0.0.1, so nothing outside this machine can reach it.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: partskart-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PK_DB_NAME:-partskart}
+      POSTGRES_USER: ${PK_DB_USER:-partskart}
+      POSTGRES_PASSWORD: ${PK_DB_PASSWORD:-partskart_local}
+    ports:
+      - "127.0.0.1:${PK_DB_PORT:-5433}:5432"
+    volumes:
+      - partskart-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  partskart-pgdata:

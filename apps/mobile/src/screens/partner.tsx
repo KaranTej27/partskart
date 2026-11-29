@@ -5,21 +5,25 @@
  * also works when another screen is open.
  */
 
+import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useApp } from '@/components/app-provider';
 import { Login } from '@/components/login';
 import { PartLine } from '@/components/part-line';
-import { B, Bar, Btn, Chip, Empty, ErrorNote, Facts, H1, H2, Link2, Loading, LocalNote, Mono, Panel, Row, Screen, Small, Soft, Stack2, T, Toggle } from '@/components/ui';
+import { placeUrl, StaticMap } from '@/components/static-map';
+import { TabBar } from '@/components/tab-bar';
+import { B, Bar, Btn, Bullets, Chip, Empty, ErrorNote, Facts, H1, H2, Input, Link2, Loading, LocalNote, Mono, Panel, Row, Screen, Small, Soft, Stack2, T, Toggle } from '@/components/ui';
 import { useAction, useNow, usePoll } from '@/hooks/use-api';
 import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
-import { colors, maxWidth, mono, space } from '@/theme';
-import { chime, notify, setupAlerts } from '@/utils/alerts';
+import { colors, mono, space } from '@/theme';
+import { alertsAllowed, chime, notify, setupAlerts } from '@/utils/alerts';
 import { api, dateTime, dayOf, rupees, STATUS_LABEL, timeOf } from '@/utils/api';
 import { serverUrl, setConfig, useConfig } from '@/utils/config';
+import { openAppSettings } from '@/utils/location';
+import { usePushState, type PushState } from '@/utils/push';
 import type { Ledger, PartnerState, Ping } from '@/utils/types';
 
 type Tab = 'pings' | 'orders' | 'payouts' | 'shop';
@@ -51,18 +55,75 @@ function PingCard({ ping, now, busy, onAnswer }: { ping: Ping; now: number; busy
 
 const ANSWER: Record<string, [string, 'solid' | 'line' | 'soft']> = { YES: ['Yes', 'solid'], NO: ['No', 'line'], EXPIRED: ['Missed', 'soft'] };
 
+/** Are notifications allowed for the app? Checked each time the Pings tab opens. */
+function useAlertsAllowed() {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    alertsAllowed().then((a) => live && setAllowed(a));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return allowed;
+}
+
+/** What the phone can do when the app is closed, in a few words. */
+function closedAppLine(push: PushState, pushDevice: boolean): string {
+  if (pushDevice) return 'on';
+  switch (push.status) {
+    case 'denied':
+      return 'off, because notifications are turned off for Parts Kart';
+    case 'expo-go':
+      return 'needs an installed build (Expo Go cannot get them; see README)';
+    default:
+      return 'needs an installed build (see README)';
+  }
+}
+
+/**
+ * Why pings might not reach this shop: the server's reasons first (closed, limit reached, not
+ * approved, Type A), then this phone's (notifications off, nothing to wake a closed app).
+ */
+function Health({ st }: { st: PartnerState }) {
+  const allowed = useAlertsAllowed();
+  const h = st.health;
+  if (!h) return null;
+  const problems = [...h.problems];
+  if (allowed === false) problems.push('Notifications are turned off for Parts Kart on this phone, so a ping only shows while the app is on screen.');
+  if (!h.pushDevice) problems.push('With the app closed this phone cannot ring yet: that needs an installed build of the app. Until then keep the app open at the counter.');
+  if (st.autopilot && !h.answeringInPerson) problems.push('The demo autopilot is answering for this shop, because nobody is answering on a phone. Turn on “I answer pings on this phone” in the Shop tab.');
+  return (
+    <>
+      {problems.length ? (
+        <Panel strong>
+          <H2>Why you might not get pings</H2>
+          <Bullets items={problems} />
+          {allowed === false && Platform.OS !== 'web' ? <Link2 title="Open settings" onPress={openAppSettings} /> : null}
+        </Panel>
+      ) : null}
+      <Mono style={{ color: colors.soft }}>Pings this hour: {h.pingsThisHour} of {h.pingLimit}</Mono>
+    </>
+  );
+}
+
 function Pings({ st, now, reload }: { st: PartnerState; now: number; reload: () => Promise<void> }) {
   const { busy, error, run } = useAction();
   const answer = (p: Ping, a: 'YES' | 'NO') => run(`${a}-${p.id}`, async () => { await api(`/partner/pings/${p.id}/answer`, { answer: a }); await reload(); });
   return (
     <>
+      <Health st={st} />
       <ErrorNote>{error}</ErrorNote>
       {!st.store.open ? (
         <Empty>You are marked Closed, so no pings will come. Switch to Open when you are back at the counter.</Empty>
       ) : st.pings.length ? (
         st.pings.map((p) => <PingCard key={p.id} ping={p} now={now} busy={busy} onAnswer={(a) => answer(p, a)} />)
       ) : (
-        <Empty>No pings right now. Keep the app open: the phone rings when a customer near you needs a part you deal in.</Empty>
+        <Empty>
+          {st.health?.pushDevice
+            ? 'No pings right now. The phone rings when a customer near you needs a part you deal in, even with the app closed.'
+            : 'No pings right now. Keep the app open: the phone rings when a customer near you needs a part you deal in.'}
+        </Empty>
       )}
 
       {st.notices.length ? (
@@ -165,9 +226,74 @@ function Payouts() {
   );
 }
 
+/** The shop's own details and the map pin riders navigate to. */
+function ShopProfile({ st, reload }: { st: PartnerState; reload: () => Promise<void> }) {
+  const s = st.store;
+  const [owner, setOwner] = useState(s.owner ?? '');
+  const [line, setLine] = useState(s.addressLine ?? '');
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  const changed = owner.trim() !== (s.owner ?? '') || line.trim() !== (s.addressLine ?? '');
+
+  const save = () =>
+    run('save', async () => {
+      await api('/partner/profile', { owner: owner.trim(), addressLine: line.trim() });
+      await reload();
+      setSaved(true);
+    });
+
+  const useHere = () =>
+    run('here', async () => {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) {
+        throw new Error(perm.canAskAgain
+          ? 'Allow location to set the pin. Your location is read once, only now.'
+          : 'Location is blocked for Parts Kart. Turn it on in Settings: Apps, Parts Kart, Permissions, Location.');
+      }
+      if (!(await Location.hasServicesEnabledAsync())) throw new Error('Your phone’s location (GPS) is switched off. Turn it on and try again.');
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      await api('/partner/profile', { lat: pos.coords.latitude, lng: pos.coords.longitude });
+      await reload();
+    });
+
+  return (
+    <Panel>
+      <H2>{s.name}</H2>
+      <Mono style={{ color: colors.soft }}>{s.typeLabel}</Mono>
+      {s.demo ? (
+        <LocalNote>
+          <Small><B>Demo listing.</B> The name is a real Tumakuru shop, used for the demo. The pings, stock and orders shown here are demo data, not the shop’s own.</Small>
+        </LocalNote>
+      ) : null}
+
+      <Input label="Owner’s name" autoComplete="name" value={owner} onChangeText={(v) => { setOwner(v); setSaved(false); }} />
+      <Input
+        label="Shop address" multiline placeholder="Shop number, building, street, landmark" value={line}
+        onChangeText={(v) => { setLine(v); setSaved(false); }} hint={`${s.area}, ${s.pincode}. Riders read this when they come to collect.`}
+      />
+      <Btn tone="line" title={saved && !changed ? 'Saved' : 'Save details'} busy={busy === 'save'} disabled={!changed || !owner.trim()} onPress={save} />
+
+      <T style={{ fontWeight: '600', marginTop: space.sm }}>Map pin</T>
+      {s.lat !== null && s.lng !== null ? (
+        <StaticMap pins={[{ label: 'S', lat: s.lat, lng: s.lng }]} label={`Map pin for ${s.name}`} link={placeUrl(s.lat, s.lng)} />
+      ) : null}
+      <Small>
+        {s.locationExact
+          ? 'Riders navigate to this pin.'
+          : 'This pin is only the middle of your area, so riders may not find the door. Stand inside the shop and set it from your phone.'}
+      </Small>
+      <Btn tone={s.locationExact ? 'line' : 'solid'} title="Use my current location" busy={busy === 'here'} onPress={useHere} />
+      <Small>Your phone’s location is read once, when you tap, to place the pin. Android asks for permission first.</Small>
+      <ErrorNote>{error}</ErrorNote>
+    </Panel>
+  );
+}
+
 function Shop({ st, reload }: { st: PartnerState; reload: () => Promise<void> }) {
   const cfg = useConfig();
+  const push = usePushState();
   const { busy, error, run } = useAction();
+  const closed = closedAppLine(push, Boolean(st.health?.pushDevice));
   const set = (key: string, body: Record<string, boolean>) => run(key, async () => { await api('/partner/store', body); await reload(); });
   const signOut = () =>
     run('out', async () => {
@@ -184,9 +310,14 @@ function Shop({ st, reload }: { st: PartnerState; reload: () => Promise<void> })
         <Toggle label="Ring and vibrate until I answer" value={cfg.ring} onChange={(v) => setConfig({ ring: v })} />
         <Btn
           size="sm" tone="line" title="Send a test alert"
-          onPress={async () => { await setupAlerts(); chime(); notify('Test ping', 'This is how a ping from Parts Kart looks and sounds.', '/partner'); }}
+          onPress={async () => { await setupAlerts(); chime(); notify('Test ping', 'This is how a ping from Parts Kart looks and sounds.', '/partner', 'ring'); }}
         />
-        <Small>You get a notification for every ping, and again when an order is confirmed. Alerts arrive while the app is open or was open recently; keep it open at the counter.</Small>
+        <Facts rows={[['Alerts with the app closed', closed]]} />
+        <Small>
+          {st.health?.pushDevice
+            ? 'You get a notification for every ping, and again when an order is confirmed, even when the app is closed. Pings ring with the Parts Kart sound.'
+            : 'You get a notification for every ping, and again when an order is confirmed, while the app is open or was open recently. Keep it open at the counter.'}
+        </Small>
       </Panel>
 
       <LocalNote>
@@ -201,13 +332,14 @@ function Shop({ st, reload }: { st: PartnerState; reload: () => Promise<void> })
         </Small>
       </LocalNote>
 
+      <ShopProfile st={st} reload={reload} />
+
       <Panel>
-        <H2>{st.store.name}</H2>
+        <H2>What you deal in</H2>
         <Facts
           rows={[
-            ['Owner', st.store.owner],
-            ['Area', st.store.area],
-            ['Shop type', st.store.type === 'A' ? 'Type A, stock list' : 'Type B, answers pings'],
+            ['Area', `${st.store.area}, ${st.store.pincode}`],
+            ['Shop type', st.store.typeLabel],
             ['Answer score', `${st.store.answerScore}%`],
             ...st.store.categories.map((c): [string, string] => [c.name, c.brands.split(',').join(', ')]),
           ]}
@@ -258,26 +390,11 @@ function Signed() {
 
   const tabs: [Tab, string, number][] = [['pings', 'Pings', st.pings.length], ['orders', 'Orders', st.toPack], ['payouts', 'Payouts', 0], ['shop', 'Shop', 0]];
   return (
-    <Screen
-      footer={
-        <SafeAreaView edges={['bottom']} style={styles.tabs}>
-          <View style={styles.tabsIn} accessibilityRole="tablist">
-            {tabs.map(([key, label, n]) => (
-              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} style={styles.tab}>
-                <View style={[styles.tabMark, tab === key && { backgroundColor: colors.ink }]} />
-                <Row gap={6}>
-                  <Text style={[styles.tabText, tab === key && { color: colors.ink }]}>{label}</Text>
-                  {n ? <View style={styles.badge}><Text style={styles.badgeText}>{n}</Text></View> : null}
-                </Row>
-              </Pressable>
-            ))}
-          </View>
-        </SafeAreaView>
-      }>
+    <Screen footer={<TabBar<Tab> tabs={tabs} value={tab} onChange={setTab} />}>
       <Row between>
         <Stack2 gap={1} style={{ flex: 1 }}>
           <T style={styles.bold} numberOfLines={1}>{st.store.name}</T>
-          <Mono style={{ color: colors.soft }}>{st.store.area} · Type {st.store.type}</Mono>
+          <Mono style={{ color: colors.soft }}>{st.store.area} · Type {st.store.type}{st.store.demo ? ' · demo listing' : ''}</Mono>
         </Stack2>
         <Row gap={space.sm}>
           <T style={styles.bold}>{st.store.open ? 'Open' : 'Closed'}</T>
@@ -322,11 +439,4 @@ const styles = StyleSheet.create({
   stat: { fontFamily: mono, fontSize: 24, lineHeight: 30, color: colors.ink },
   pay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingVertical: space.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
   listRow: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.sm, gap: 2 },
-  tabs: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'center' },
-  tabsIn: { flexDirection: 'row', width: '100%', maxWidth },
-  tab: { flex: 1, height: 58, alignItems: 'center', justifyContent: 'center' },
-  tabMark: { position: 'absolute', top: -1, left: '22%', right: '22%', height: 2, backgroundColor: 'transparent' },
-  tabText: { fontSize: 14, fontWeight: '600', color: colors.soft },
-  badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: mono, fontSize: 11, color: '#ffffff' },
 });

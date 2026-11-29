@@ -39,7 +39,33 @@
           }
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/ping.wav"
+          ]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Parts Kart uses your location while you are on duty, so customers can see their part coming and you get the nearest pickups. Shops use it once to put their shop on the map.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Parts Kart uses the camera to photograph the part number when you pick up a delivery.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-audio",
         {

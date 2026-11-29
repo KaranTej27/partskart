@@ -1,4 +1,4 @@
-/** Phone number and one-time code, the same for customers and shops. */
+/** Phone number and one-time code, the same for customers, shops and riders. */
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -7,7 +7,7 @@ import { B, Btn, ErrorNote, H1, Input, Link2, LocalNote, Mono, Pick, Row, Small,
 import { useApp } from '@/components/app-provider';
 import { useAction } from '@/hooks/use-api';
 import { space } from '@/theme';
-import { api, type Realm } from '@/utils/api';
+import { api, TOKEN_KEY, type Realm } from '@/utils/api';
 import { setConfig } from '@/utils/config';
 
 type Suggestion = { label: string; phone: string };
@@ -18,7 +18,9 @@ export function Login({ realm, title, lede, onDone }: { realm: Realm; title: str
   const suggestions: Suggestion[] =
     realm === 'shop'
       ? (demo?.accounts.shops ?? []).map((s) => ({ label: `${s.name}, ${s.area} · Type ${s.type}`, phone: s.phone }))
-      : (demo?.accounts.customers ?? []).map((c) => ({ label: c.name, phone: c.phone }));
+      : realm === 'rider'
+        ? (demo?.accounts.riders ?? []).map((r) => ({ label: r.name, phone: r.phone }))
+        : (demo?.accounts.customers ?? []).map((c) => ({ label: c.name, phone: c.phone }));
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [code, setCode] = useState('');
@@ -40,7 +42,7 @@ export function Login({ realm, title, lede, onDone }: { realm: Realm; title: str
   const verify = (value = code) =>
     run('verify', async () => {
       const out = await api<{ token: string }>('/auth/verify', { phone, code: value, realm, name, client: 'app' });
-      setConfig(realm === 'shop' ? { shopToken: out.token } : { customerToken: out.token });
+      setConfig({ [TOKEN_KEY[realm]]: out.token });
       onDone?.();
     });
 

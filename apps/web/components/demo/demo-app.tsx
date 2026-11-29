@@ -8,7 +8,7 @@ import { api, useAction, usePoll } from '@/lib/client/api'
 import { Brand, Btn, Chip, ErrorNote, Loading, Switch, type PartDto } from '@/components/pk/ui'
 import { MessageList, type Message } from '@/components/admin/admin-app'
 
-type Account = { name: string; phone: string; role?: string; area?: string; type?: string; status?: string }
+type Account = { name: string; phone?: string; email?: string; role?: string; area?: string; type?: string; status?: string }
 type Demo = {
   accounts: { team: Account[]; customers: Account[]; shops: Account[]; riders: Account[] }
   scenarios: { key: string; title: string; what: string; pincode: string; area: string; vehicle: string; link: string; part: PartDto }[]
@@ -59,10 +59,10 @@ export default function DemoApp() {
               <h2 className='k-h2'>The four interfaces</h2>
               <div className='k-grid2 k-grid2--fold'>
                 {([
-                  ['/search', 'Customer storefront', 'Vehicle, pin code, search, “Checking shops”, checkout, tracking, “Request a part”.', data.accounts.customers],
+                  ['/search', 'Customer storefront', 'Car, pin code, search, “Checking shops”, checkout with saved addresses, live tracking, profile, “Request a part”.', data.accounts.customers],
                   ['/partner', 'Partner app', 'Pings with Yes and No, orders to pack, payouts, and the stock list upload for Type A shops.', data.accounts.shops.slice(0, 3)],
-                  ['/rider', 'Rider page', 'Pickup with a photo and a code, the route, cash collection, drop.', data.accounts.riders.slice(0, 2)],
-                  ['/admin', 'Admin and garage', 'Order board, live pings, shops, catalog, match review, hub stock, zones, settlement, settings.', data.accounts.team]
+                  ['/rider', 'Rider page', 'On duty, location sharing, the job map, pickup with a photo and a code, cash collection, drop, profile. The Android app has the same rider mode.', data.accounts.riders.slice(0, 2)],
+                  ['/admin', 'Admin and garage', 'Order board, live pings, garage, shops, riders, map, parts catalog, stock list review, shop payouts, delivery areas, team, settings.', data.accounts.team]
                 ] as [string, string, string, Account[]][]).map(([href, title, what, who]) => (
                   <div key={href} className='k-panel k-stack' style={{ gap: 10 }}>
                     <div className='k-row k-row--between'>
@@ -70,7 +70,7 @@ export default function DemoApp() {
                       <Link className='k-btn k-btn--sm' href={href} target='_blank'>Open</Link>
                     </div>
                     <p className='k-small k-soft'>{what}</p>
-                    <p className='k-small'>Sign in as: {who.map(a => a.name).join(', ')}{href === '/partner' ? ', or any other seeded shop' : ''}. The login screen lists them and shows the code.</p>
+                    <p className='k-small'>{href === '/admin' ? <>Sign in with {who.map(a => a.email).join(' or ')}. The password is <span className='k-mono'>PK_SEED_ADMIN_PASSWORD</span> in <span className='k-mono'>apps/api/.env</span>.</> : <>Sign in as: {who.map(a => a.name).join(', ')}{href === '/partner' ? ', or any other seeded shop' : ''}. The login screen lists them and shows the code.</>}</p>
                   </div>
                 ))}
               </div>
@@ -137,9 +137,9 @@ export default function DemoApp() {
             <section className='k-stack'>
               <div className='k-row k-row--between'>
                 <h2 className='k-h2'>Outbox</h2>
-                <Chip tone='dash'>Nothing here reaches a phone</Chip>
+                <Chip tone='dash'>SMS is not connected</Chip>
               </div>
-              <p className='k-small k-soft'>Every push and SMS the system would send, newest first. Rider job links and backup ping links open the real pages.</p>
+              <p className='k-small k-soft'>Every notification and SMS the system sends, newest first. Phone notifications reach the Android app when it is installed and registered; SMS lines are only recorded. Rider job links and backup ping links open the real pages.</p>
               {box ? <MessageList messages={box.messages.slice(0, 25)} /> : <Loading />}
             </section>
 

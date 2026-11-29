@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { api, dateTime, readFile, rupees, STATUS_LABEL, useAction, usePoll } from '@/lib/client/api'
 import { Btn, Chip, ErrorNote, Field, Loading, PartIcon } from '@/components/pk/ui'
 import { Login, type Suggestion } from '@/components/pk/login'
+import { AddressSearch, PkMap } from '@/components/pk/map'
 import { CustomerShell, savedVehicle, useCustomer } from './shell'
 
 /** Seeded accounts for the local build's login screens. Empty when local helpers are off. */
@@ -204,6 +205,112 @@ export function RequestApp() {
   return (
     <CustomerShell narrow>
       <RequestForm />
+    </CustomerShell>
+  )
+}
+
+// ---------- /account ----------
+type CustomerProfile = {
+  name: string; email: string | null; phone: string; memberSince: string; orders: number
+  addresses: { id: number; label: string; line: string; pincode: string; lat: number | null; lng: number | null; isDefault: boolean; area: string | null; serviceable: boolean }[]
+  vehicles: { id: number; label: string }[]
+}
+
+const EMPTY_ADDRESS = { label: 'Home', line: '', pincode: '', lat: null as number | null, lng: null as number | null }
+
+function Profile() {
+  const { me, ready, refresh, signOut } = useCustomer()
+  const { data: p, reload } = usePoll<CustomerProfile>(me ? '/profile?realm=customer' : null, 60000)
+  const { busy, error, run } = useAction()
+  const [form, setForm] = useState<{ name: string; email: string } | null>(null)
+  const [draft, setDraft] = useState(EMPTY_ADDRESS)
+  const [adding, setAdding] = useState(false)
+  if (!ready) return <Loading />
+  if (!me) {
+    return (
+      <div className='k-stack'>
+        <h1 className='k-h1'>Your profile</h1>
+        <p className='k-lede'>Sign in to see your profile.</p>
+        <Link className='k-btn' href='/login?next=/account'>Sign in</Link>
+      </div>
+    )
+  }
+  if (!p) return <Loading />
+  const f = form ?? { name: p.name, email: p.email ?? '' }
+  return (
+    <div className='k-stack k-stack--lg'>
+      <div className='k-stack' style={{ gap: 6 }}>
+        <h1 className='k-h1'>Your profile</h1>
+        <p className='k-soft'>+91 {p.phone} · {p.orders} {p.orders === 1 ? 'order' : 'orders'} · with us since {dateTime(p.memberSince)}</p>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      <form className='k-panel k-stack' onSubmit={e => { e.preventDefault(); run('me', async () => { await api('/profile?realm=customer', f); setForm(null); await reload(); await refresh() }) }}>
+        <h2 className='k-h2'>You</h2>
+        <Field label='Name'><input className='k-input' autoComplete='name' value={f.name} onChange={e => setForm({ ...f, name: e.target.value })} /></Field>
+        <Field label='Email' hint='Optional. For order receipts.'><input className='k-input' type='email' autoComplete='email' value={f.email} onChange={e => setForm({ ...f, email: e.target.value })} /></Field>
+        <p className='k-small k-soft'>Your mobile number is how you sign in, so it cannot be changed here.</p>
+        <Btn type='submit' busy={busy === 'me'} disabled={!form}>Save</Btn>
+      </form>
+
+      <section className='k-panel k-stack'>
+        <div className='k-row k-row--between'>
+          <h2 className='k-h2'>Delivery addresses</h2>
+          {!adding ? <Btn size='sm' tone='line' onClick={() => setAdding(true)}>Add an address</Btn> : null}
+        </div>
+        {p.addresses.length ? (
+          <ul className='k-list' style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {p.addresses.map(a => (
+              <li key={a.id} className='k-row k-row--between' style={{ padding: '10px 0', flexWrap: 'nowrap' }}>
+                <div className='k-grow'>
+                  <p className='k-small'><b style={{ fontWeight: 500 }}>{a.label}</b>{a.isDefault ? ' · default' : ''}{a.serviceable ? '' : ' · we do not deliver here yet'}</p>
+                  <p className='k-small k-soft'>{a.line}, {a.area ?? ''} {a.pincode}{a.lat === null ? ' · no map point' : ''}</p>
+                </div>
+                <Btn size='sm' tone='ghost' busy={busy === `rm-${a.id}`} onClick={() => run(`rm-${a.id}`, async () => { await api(`/profile/addresses/${a.id}/remove`, {}); await reload() })}>Remove</Btn>
+              </li>
+            ))}
+          </ul>
+        ) : !adding ? <p className='k-small k-soft'>No saved addresses. Save one to check out faster.</p> : null}
+        {adding ? (
+          <form className='k-stack' onSubmit={e => { e.preventDefault(); run('add', async () => { await api('/profile/addresses', draft); setAdding(false); setDraft(EMPTY_ADDRESS); await reload() }) }}>
+            <AddressSearch onPlace={pl => setDraft({ ...draft, line: pl.formatted ?? draft.line, pincode: pl.pincode ?? draft.pincode, lat: pl.lat, lng: pl.lng })} />
+            <div className='k-grid2 k-grid2--fold'>
+              <Field label='Label'><input className='k-input' value={draft.label} onChange={e => setDraft({ ...draft, label: e.target.value })} placeholder='Home, Work, Garage' /></Field>
+              <Field label='Pin code'><input className='k-input k-num' inputMode='numeric' maxLength={6} value={draft.pincode} onChange={e => setDraft({ ...draft, pincode: e.target.value.replace(/\D/g, '') })} /></Field>
+            </div>
+            <Field label='Address'><textarea className='k-textarea' autoComplete='street-address' value={draft.line} onChange={e => setDraft({ ...draft, line: e.target.value })} placeholder='House or shop number, street, landmark' /></Field>
+            {draft.lat !== null && draft.lng !== null ? (
+              <PkMap markers={[{ lat: draft.lat, lng: draft.lng, label: 'D', title: draft.label, tone: 'blue' }]} height={180} onPick={pt => setDraft({ ...draft, ...pt })} caption='Click the map to move the pin to your door.' />
+            ) : null}
+            <div className='k-row'>
+              <Btn type='submit' busy={busy === 'add'}>Save address</Btn>
+              <Btn type='button' tone='ghost' onClick={() => setAdding(false)}>Cancel</Btn>
+            </div>
+          </form>
+        ) : null}
+      </section>
+
+      <section className='k-panel k-stack'>
+        <h2 className='k-h2'>Your cars</h2>
+        {p.vehicles.length ? (
+          <ul className='k-list' style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {p.vehicles.map(v => (
+              <li key={v.id} className='k-row k-row--between' style={{ padding: '10px 0' }}>
+                <span className='k-small'>{v.label}</span>
+                <Btn size='sm' tone='ghost' onClick={() => run(`v-${v.id}`, async () => { await api(`/profile/vehicles/${v.id}/remove`, {}); await reload() })}>Remove</Btn>
+              </li>
+            ))}
+          </ul>
+        ) : <p className='k-small k-soft'>Cars you order parts for are saved here.</p>}
+      </section>
+      <Btn tone='line' onClick={signOut}>Sign out</Btn>
+    </div>
+  )
+}
+
+export function ProfileApp() {
+  return (
+    <CustomerShell narrow>
+      <Profile />
     </CustomerShell>
   )
 }

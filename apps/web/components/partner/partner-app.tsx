@@ -9,9 +9,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { api, dateTime, dayOf, readFile, rupees, STATUS_LABEL, timeOf, useAction, useNow, usePoll } from '@/lib/client/api'
-import { Brand, Btn, Chip, ErrorNote, Loading, LocalNote, PartLine, Switch, type PartDto } from '@/components/pk/ui'
+import { Brand, Btn, Chip, ErrorNote, Field, Loading, LocalNote, PartLine, Switch, type PartDto } from '@/components/pk/ui'
 import { Login } from '@/components/pk/login'
 import { useDemoAccounts } from '@/components/customer/account-apps'
+import { PkMap } from '@/components/pk/map'
 
 export type Ping = {
   id: number; token: string; kind: 'AVAILABILITY' | 'CONFIRM'; status: string; sentAt: string; expiresAt: string
@@ -24,7 +25,12 @@ type ShopOrder = {
 type PState = {
   now: string
   autopilot: boolean
-  store: { id: number; name: string; owner: string; area: string; type: string; mode: string; software: string | null; status: string; open: boolean; manual: boolean; answerScore: number; categories: { name: string; brands: string }[] }
+  store: {
+    id: number; name: string; owner: string; area: string; pincode: string | null; addressLine: string | null; lat: number; lng: number; locationExact: boolean
+    type: string; typeLabel: string; mode: string; software: string | null; status: string; open: boolean; manual: boolean; demo: boolean; answerScore: number
+    categories: { name: string; brands: string }[]
+  }
+  health: { pingsThisHour: number; pingLimit: number; pushDevice: boolean; answeringInPerson: boolean; problems: string[] }
   pings: Ping[]; recent: Ping[]; orders: ShopOrder[]; toPack: number
   notices: { id: number; title: string; body: string; at: string; channel: string }[]
 }
@@ -57,10 +63,37 @@ export function PingCard({ ping, now, onAnswer, busy }: { ping: Ping; now: numbe
   )
 }
 
-/** The phone rings until the shop answers. In a browser that is a repeating two-tone beep. */
+const RING_KEY = 'pk.partner.ring'
+const readRing = () => {
+  try {
+    return localStorage.getItem(RING_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+/**
+ * The phone rings until the shop answers. In a browser that is a repeating two-tone beep. Browsers
+ * only allow sound after a tap on the page, so the ringer starts on the first tap and the page says
+ * so while it is still silent. The choice is remembered.
+ */
 function useRing(active: boolean) {
   const ctx = useRef<AudioContext | null>(null)
-  const [on, setOn] = useState(false)
+  const [on, setOn] = useState(readRing)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!on || ready) return
+    const unlock = () => {
+      ctx.current ??= new AudioContext()
+      ctx.current.resume().then(() => setReady(ctx.current?.state === 'running')).catch(() => {})
+    }
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [on, ready])
   useEffect(() => {
     if (!on || !active) return
     const beep = () => {
@@ -84,10 +117,47 @@ function useRing(active: boolean) {
   }, [on, active])
   const toggle = (next: boolean) => {
     if (next && !ctx.current) ctx.current = new AudioContext()
-    if (next) ctx.current?.resume()
+    if (next) ctx.current?.resume().then(() => setReady(ctx.current?.state === 'running')).catch(() => {})
+    try {
+      localStorage.setItem(RING_KEY, next ? 'on' : 'off')
+    } catch {}
     setOn(next)
   }
-  return { on, toggle }
+  return { on, toggle, silent: on && !ready }
+}
+
+/** A desktop notification for each new ping, so a shop working in another tab still sees it. */
+function useDesktopAlerts(pings: Ping[]) {
+  const seen = useRef<Set<number> | null>(null)
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+  )
+  useEffect(() => {
+    const ids = new Set(pings.map(p => p.id))
+    if (seen.current === null) {
+      seen.current = ids
+      return
+    }
+    if (permission === 'granted') {
+      for (const p of pings) {
+        if (seen.current.has(p.id)) continue
+        try {
+          const n = new Notification(p.kind === 'CONFIRM' ? `Confirm order ${p.orderCode ?? ''}` : 'Do you have this part?', {
+            body: `${p.part.title}, ${p.part.partNumber}. You get ₹${p.payout}.`,
+            tag: `ping-${p.id}`,
+            requireInteraction: true
+          })
+          n.onclick = () => window.focus()
+        } catch {}
+      }
+    }
+    seen.current = ids
+  }, [pings, permission])
+  const ask = async () => {
+    if (typeof Notification === 'undefined') return
+    setPermission(await Notification.requestPermission())
+  }
+  return { permission, ask }
 }
 
 const ANSWER: Record<string, [string, 'solid' | 'line' | 'soft']> = { YES: ['Yes', 'solid'], NO: ['No', 'line'], EXPIRED: ['Missed', 'soft'] }
@@ -95,10 +165,22 @@ const ANSWER: Record<string, [string, 'solid' | 'line' | 'soft']> = { YES: ['Yes
 function Pings({ st, now, reload }: { st: PState; now: number; reload: () => void }) {
   const { busy, error, run } = useAction()
   const ring = useRing(st.pings.length > 0)
+  const alerts = useDesktopAlerts(st.pings)
   const answer = (p: Ping, a: 'YES' | 'NO') => run(`${a}-${p.id}`, async () => { await api(`/partner/pings/${p.id}/answer`, { answer: a }); reload() })
   return (
     <div className='k-stack'>
       <ErrorNote>{error}</ErrorNote>
+      {ring.silent && st.pings.length ? (
+        <button type='button' className='k-btn k-btn--full' onClick={() => ring.toggle(true)}>Tap to hear the ringer</button>
+      ) : null}
+      {st.health.problems.length ? (
+        <section className='k-panel k-panel--tight k-stack' style={{ gap: 6, borderColor: 'var(--k-ink)' }} role='status'>
+          <h3 className='k-h3'>Why you might not get pings</h3>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {st.health.problems.map(p => <li key={p} className='k-small'>{p}</li>)}
+          </ul>
+        </section>
+      ) : null}
       {!st.store.open ? (
         <div className='k-empty'>You are marked Closed, so no pings will come. Switch to Open when you are back at the counter.</div>
       ) : st.pings.length ? (
@@ -109,6 +191,14 @@ function Pings({ st, now, reload }: { st: PState; now: number; reload: () => voi
 
       <div className='k-panel k-panel--tight k-stack' style={{ gap: 12 }}>
         <Switch on={ring.on} onChange={ring.toggle} label='Ring out loud for new pings' />
+        {alerts.permission === 'default' ? (
+          <Btn tone='line' size='sm' onClick={alerts.ask}>Show ping alerts on this computer</Btn>
+        ) : alerts.permission === 'denied' ? (
+          <p className='k-small k-soft'>Alerts are blocked for this site in the browser settings, so pings show only on this page.</p>
+        ) : alerts.permission === 'granted' ? (
+          <p className='k-small k-soft'>New pings also pop up on this computer, even in another tab.</p>
+        ) : null}
+        <p className='k-small k-soft'>Pings this hour: <span className='k-num'>{st.health.pingsThisHour}</span> of {st.health.pingLimit}. {st.health.pushDevice ? 'Your phone app gets them too, even when closed.' : 'Install the Partner app on your phone to get pings when this page is closed.'}</p>
         <LocalNote>
           <div className='k-stack' style={{ gap: 10 }}>
             <Switch
@@ -259,7 +349,8 @@ type Stock = {
   mode: string; software: string | null
   lastImport: { filename: string; total: number; matched: number; review: number; unmatched: number; at: string } | null
   waitingReview: number
-  rows: { partId: number; title: string; partNumber: string; quantity: number | null; learned: boolean; stale: boolean; at: string | null }[]
+  demoStock: boolean
+  rows: { partId: number; title: string; partNumber: string; quantity: number | null; learned: boolean; demo: boolean; stale: boolean; at: string | null }[]
 }
 
 function Shop({ st, reload, onSignOut }: { st: PState; reload: () => void; onSignOut: () => void }) {
@@ -319,6 +410,7 @@ function Shop({ st, reload, onSignOut }: { st: PState; reload: () => void; onSig
             <h3 className='k-h3'>What we have on file</h3>
             {stock.lastImport ? <span className='k-mono k-soft'>{stock.lastImport.filename} · {dateTime(stock.lastImport.at)}</span> : null}
           </div>
+          {stock.demoStock ? <p className='k-small k-soft' style={{ marginBottom: 6 }}>Demo stock: these lines were made up for the demo and are not this shop’s real shelf.</p> : null}
           {stock.waitingReview ? <p className='k-small k-soft' style={{ marginBottom: 6 }}>{stock.waitingReview} line{stock.waitingReview === 1 ? ' is' : 's are'} waiting for our team to match by hand.</p> : null}
           <div className='k-tablewrap'>
             <table className='k-table'>
@@ -337,23 +429,72 @@ function Shop({ st, reload, onSignOut }: { st: PState; reload: () => void; onSig
         </section>
       ) : null}
 
-      <section className='k-panel k-stack'>
-        <h2 className='k-h2'>{st.store.name}</h2>
-        <dl className='k-dl'>
-          <dt>Owner</dt><dd>{st.store.owner}</dd>
-          <dt>Area</dt><dd>{st.store.area}</dd>
-          <dt>Answer score</dt><dd className='k-num'>{st.store.answerScore}%</dd>
-          {st.store.categories.map(c => (<Fragment key={c.name}><dt>{c.name}</dt><dd>{c.brands.split(',').join(', ')}</dd></Fragment>))}
-        </dl>
-        <p className='k-small k-soft'>A missed ping counts as No and lowers the answer score. Shops with a higher score are asked first.</p>
-        <Btn tone='line' onClick={onSignOut}>Sign out</Btn>
-      </section>
+      <ShopProfile st={st} reload={reload} onSignOut={onSignOut} />
     </div>
   )
 }
 
+/** The shop's own profile: who runs it, its address and the map pin riders navigate to. */
+function ShopProfile({ st, reload, onSignOut }: { st: PState; reload: () => void; onSignOut: () => void }) {
+  const { busy, error, run } = useAction()
+  const [owner, setOwner] = useState(st.store.owner)
+  const [line, setLine] = useState(st.store.addressLine ?? '')
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const point = pin ?? { lat: st.store.lat, lng: st.store.lng }
+  const save = () =>
+    run('profile', async () => {
+      await api('/partner/profile', { owner, addressLine: line, ...(pin ?? {}) })
+      setPin(null)
+      setSaved(true)
+      reload()
+    })
+  const here = () =>
+    navigator.geolocation?.getCurrentPosition(
+      p => setPin({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => run('geo', async () => { throw new Error('Location is blocked or unavailable. Click the map to place the pin instead.') }),
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  return (
+    <section className='k-panel k-stack'>
+      <div className='k-row k-row--between'>
+        <h2 className='k-h2'>{st.store.name}</h2>
+        <Chip tone='line'>{st.store.typeLabel}</Chip>
+      </div>
+      {st.store.demo ? (
+        <LocalNote>
+          <b>Demo listing.</b> This is a real shop name used for the demo. The shop has not joined Parts Kart, and the stock, brands and answers shown are made up.
+        </LocalNote>
+      ) : null}
+      <Field label='Owner or manager'>
+        <input className='k-input' value={owner} onChange={e => { setOwner(e.target.value); setSaved(false) }} autoComplete='name' />
+      </Field>
+      <Field label='Shop address' hint='Shop number, street and landmark, so riders find the counter.'>
+        <input className='k-input' value={line} onChange={e => { setLine(e.target.value); setSaved(false) }} placeholder={`For example: 12, ${st.store.area}`} autoComplete='street-address' />
+      </Field>
+      <div className='k-stack' style={{ gap: 6 }}>
+        <p className='k-small'>
+          <b style={{ fontWeight: 500 }}>Map pin</b>{' '}
+          <span className='k-soft'>{pin ? 'New point, not saved yet.' : st.store.locationExact ? 'Set by you.' : `Placed roughly in ${st.store.area}. Set the exact spot so riders come to your door.`}</span>
+        </p>
+        <PkMap markers={[{ ...point, label: 'S', title: st.store.name }]} height={220} onPick={p => { setPin(p); setSaved(false) }} caption='Click the map to move the pin' />
+        <Btn tone='line' size='sm' onClick={here}>Use my current location</Btn>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      <Btn busy={busy === 'profile'} onClick={save}>{saved ? 'Saved' : 'Save shop details'}</Btn>
+      <dl className='k-dl'>
+        <dt>Area</dt><dd>{st.store.area}{st.store.pincode ? `, ${st.store.pincode}` : ''}</dd>
+        <dt>Answer score</dt><dd className='k-num'>{st.store.answerScore}%</dd>
+        {st.store.categories.map(c => (<Fragment key={c.name}><dt>{c.name}</dt><dd>{c.brands.split(',').join(', ')}</dd></Fragment>))}
+      </dl>
+      <p className='k-small k-soft'>A missed ping counts as No and lowers the answer score. Shops with a higher score are asked first.</p>
+      <Btn tone='line' onClick={onSignOut}>Sign out</Btn>
+    </section>
+  )
+}
+
 function Home({ onSignOut }: { onSignOut: () => void }) {
-  const { data: st, error, reload, skew } = usePoll<PState>('/partner/state', 1500)
+  const { data: st, error, reload, skew } = usePoll<PState>('/partner/state', 1500, { background: true })
   const now = useNow(skew)
   const [tab, setTab] = useState<'pings' | 'orders' | 'payouts' | 'shop'>('pings')
   const { run } = useAction()
@@ -381,7 +522,7 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
       <header className='k-top'>
         <div className='k-grow' style={{ minWidth: 0 }}>
           <p style={{ fontWeight: 500, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{st.store.name}</p>
-          <p className='k-mono k-soft'>{st.store.area} · Type {st.store.type}</p>
+          <p className='k-mono k-soft'>{st.store.area} · {st.store.typeLabel}{st.store.demo ? ' · demo listing' : ''}</p>
         </div>
         <Switch on={st.store.open} label={st.store.open ? 'Open' : 'Closed'} onChange={v => run('open', async () => { await api('/partner/store', { open: v }); reload() })} />
       </header>

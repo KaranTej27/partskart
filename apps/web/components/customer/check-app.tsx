@@ -6,12 +6,13 @@
  * when a source is found it shows the offer with its hold, and takes delivery choice and payment.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { api, clock, rupees, useAction, useNow, usePoll } from '@/lib/client/api'
 import { Btn, Chip, Countdown, ErrorNote, Field, Loading, LocalNote, PartLine, type PartDto } from '@/components/pk/ui'
 import { Login } from '@/components/pk/login'
+import { AddressSearch, PkMap } from '@/components/pk/map'
 import { CustomerShell, useCustomer } from './shell'
 
 type Shop = { slot: number; wave: number; status: string; distanceKm: number; winner: boolean }
@@ -63,6 +64,8 @@ const HEAD: Record<string, [string, string]> = {
   DESK: ['No shop near you has it right now.', 'Our flagship garage’s desk can source it by hand. We confirm the delivery time once the part is found.']
 }
 
+type SavedAddress = { id: number; label: string; line: string; pincode: string; lat: number | null; lng: number | null; isDefault: boolean }
+
 function Checkout({ s, now, onPlaced }: { s: State; now: number; onPlaced: (code: string) => void }) {
   const { me, ready, refresh } = useCustomer()
   const offer = s.offer!
@@ -70,6 +73,23 @@ function Checkout({ s, now, onPlaced }: { s: State; now: number; onPlaced: (code
   const [payment, setPayment] = useState<'upi' | 'card' | 'netbanking' | 'cod'>('upi')
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
+  const [addressId, setAddressId] = useState<number | null>(null)
+  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null)
+  const [saved, setSaved] = useState<SavedAddress[]>([])
+  useEffect(() => {
+    if (!me) return
+    api<{ addresses: SavedAddress[] }>('/profile?realm=customer')
+      .then(p => {
+        const here = p.addresses.filter(a => a.pincode === s.pincode)
+        setSaved(here)
+        const first = here.find(a => a.isDefault) ?? here[0]
+        if (first) {
+          setAddressId(first.id)
+          setAddress(first.line)
+        }
+      })
+      .catch(() => setSaved([]))
+  }, [me, s.pincode])
   const [sheet, setSheet] = useState<{ id: number; amount: number; ref: string } | null>(null)
   const { busy, error, run } = useAction()
   const left = s.holdUntil && now ? Date.parse(s.holdUntil) - now : 1
@@ -78,7 +98,7 @@ function Checkout({ s, now, onPlaced }: { s: State; now: number; onPlaced: (code
 
   const place = (paymentId?: number) =>
     run('place', async () => {
-      const out = await api<{ code: string }>('/orders', { requestId: s.id, delivery, payment, paymentId, name: fullName, address })
+      const out = await api<{ code: string }>('/orders', { requestId: s.id, delivery, payment, paymentId, name: fullName, address, addressId: addressId ?? undefined, ...(point && !addressId ? point : {}) })
       onPlaced(out.code)
     })
 
@@ -146,9 +166,42 @@ function Checkout({ s, now, onPlaced }: { s: State; now: number; onPlaced: (code
               </Field>
             )}
             {delivery === 'door' ? (
-              <Field label='Delivery address' hint={`In ${s.area}, pin code ${s.pincode}. Change the pin code by starting a new search.`}>
-                <textarea className='k-textarea' autoComplete='street-address' placeholder='Flat or shop number, street, landmark' value={address} onChange={e => setAddress(e.target.value)} />
-              </Field>
+              <div className='k-stack' style={{ gap: 10 }}>
+                {saved.length ? (
+                  <div className='k-choices' role='radiogroup' aria-label='Saved addresses'>
+                    {saved.map(a => (
+                      <button key={a.id} type='button' role='radio' aria-checked={addressId === a.id} className='k-choice' onClick={() => { setAddressId(a.id); setAddress(a.line); setPoint(null) }}>
+                        <b>{a.label}</b>
+                        <small>{a.line}</small>
+                      </button>
+                    ))}
+                    <button type='button' role='radio' aria-checked={addressId === null} className='k-choice' onClick={() => { setAddressId(null); setAddress('') }}>
+                      <b>Another address</b>
+                      <small>Type it below</small>
+                    </button>
+                  </div>
+                ) : null}
+                {addressId === null ? (
+                  <>
+                    <AddressSearch
+                      placeholder={`Search your address in ${s.area}`}
+                      onPlace={p => {
+                        if (p.pincode && p.pincode !== s.pincode) {
+                          setPoint(null)
+                          setAddress('')
+                          return alert(`That address is in ${p.pincode}. This part was checked for ${s.pincode}; start a new search for the other pin code.`)
+                        }
+                        setAddress(p.formatted ?? '')
+                        setPoint({ lat: p.lat, lng: p.lng })
+                      }}
+                    />
+                    <Field label='Delivery address' hint={`In ${s.area}, pin code ${s.pincode}. Change the pin code by starting a new search.`}>
+                      <textarea className='k-textarea' autoComplete='street-address' placeholder='Flat or shop number, street, landmark' value={address} onChange={e => setAddress(e.target.value)} />
+                    </Field>
+                    {point ? <PkMap markers={[{ ...point, label: 'D', title: 'Delivery point', tone: 'blue' }]} height={180} onPick={setPoint} caption='The rider comes here. Click the map to move the pin.' /> : null}
+                  </>
+                ) : null}
+              </div>
             ) : null}
 
             <h2 className='k-h2' style={{ marginTop: 8 }}>How do you want to pay?</h2>

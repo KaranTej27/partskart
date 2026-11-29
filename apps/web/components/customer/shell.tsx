@@ -62,7 +62,10 @@ export function CustomerShell({ children, narrow }: { children: ReactNode; narro
             <Link href='/search'>Find a part</Link>
             <Link href='/orders'>Orders</Link>
             {ready && me ? (
-              <button type='button' onClick={signOut} title='Sign out'>{me.name || `+91 ${me.phone}`} · Sign out</button>
+              <>
+                <Link href='/account' title='Your profile'>{me.name || `+91 ${me.phone}`}</Link>
+                <button type='button' onClick={signOut}>Sign out</button>
+              </>
             ) : ready ? (
               <Link href='/login'>Sign in</Link>
             ) : null}

@@ -10,9 +10,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { api, dateTime, rupees, slotLabel, STATUS_LABEL, timeOf, useAction, useNow, usePoll } from '@/lib/client/api'
 import { Brand, Btn, Chip, ErrorNote, Loading, LocalNote, Switch } from '@/components/pk/ui'
-import { Login } from '@/components/pk/login'
-import { useDemoAccounts } from '@/components/customer/account-apps'
 import { Catalog, Desk, HubStock, Matches, Settings, Zones } from './admin-catalog'
+import { Account, AdminLogin, MapView, Riders, Team, type TeamMe } from './admin-more'
 import { Section } from './section'
 
 type Overview = { activeOrders: number; liveRequests: number; needRider: number; deskOrders: number; pendingShops: number; reviewLines: number; partRequests: number; unpaid: number; autopilot: boolean }
@@ -160,6 +159,7 @@ type Shop = {
   id: number; name: string; owner: string; area: string; type: string; mode: string; software: string | null; status: string; open: boolean
   answerScore: number; categories: { name: string; brands: string }[]; pincode: string | null; gstin: string | null; joinedAt: string
   pings: { total: number; yes: number; no: number; missed: number }; stockLines: number
+  typeLabel: string; demo: boolean; health: { pingsThisHour: number; pingLimit: number; pushDevice: boolean; problems: string[] } | null
 }
 
 function Shops() {
@@ -168,17 +168,17 @@ function Shops() {
   if (!data) return <Loading />
   const act = (id: number, body: unknown) => run(`s-${id}`, async () => { await api(`/admin/stores/${id}`, body); await reload() })
   return (
-    <Section title='Shops' lede='Onboarding and the two shop types. Type A has a stock list. Type B answers pings. A shop can move from B to A at any time.' aside={<Link className='k-btn k-btn--line k-btn--sm' href='/partner/join' target='_blank'>Onboarding form</Link>}>
+    <Section title='Shops' lede='Approve new shops and see how each one is doing. Type A: we hold its stock list, so customers get an instant answer and the shop confirms with one tap. Type B: no stock list, so we ask it by ping. Demo listings are real shop names with made-up stock.' aside={<Link className='k-btn k-btn--line k-btn--sm' href='/partner/join' target='_blank'>Onboarding form</Link>}>
       <ErrorNote>{error}</ErrorNote>
       <div className='k-panel'>
         <div className='k-tablewrap'>
           <table className='k-table'>
-            <thead><tr><th>Shop</th><th>Type</th><th>Deals in</th><th className='k-r'>Pings</th><th className='k-r'>Score</th><th>State</th><th /></tr></thead>
+            <thead><tr><th>Shop</th><th>Type</th><th>Deals in</th><th className='k-r' title='Yes, No, Missed'>Pings (Y N M)</th><th className='k-r' title='Share of pings answered'>Answer score</th><th>State</th><th /></tr></thead>
             <tbody>
               {data.stores.map(s => (
                 <tr key={s.id}>
-                  <td><b style={{ fontWeight: 500 }}>{s.name}</b><br /><span className='k-soft'>{s.owner} · {s.area} {s.pincode}</span></td>
-                  <td>{s.type === 'HUB' ? <Chip tone='solid'>Hub</Chip> : <Chip>Type {s.type}</Chip>}{s.software ? <><br /><span className='k-mono k-soft'>{s.software}</span></> : null}</td>
+                  <td><b style={{ fontWeight: 500 }}>{s.name}</b>{s.demo ? <> <Chip tone='soft'>Demo listing</Chip></> : null}<br /><span className='k-soft'>{s.area} {s.pincode ?? ''}</span>{s.health?.problems.length ? <><br /><span className='k-small' title={s.health.problems.join(' ')}>Not getting pings: {s.health.problems[0]}</span></> : null}</td>
+                  <td>{s.type === 'HUB' ? <Chip tone='solid'>Parts Kart hub</Chip> : <Chip>{s.typeLabel}</Chip>}{s.software ? <><br /><span className='k-mono k-soft'>{s.software}</span></> : null}</td>
                   <td className='k-small k-soft' style={{ maxWidth: 260 }}>{s.categories.map(c => c.name).join(', ')}<br /><span className='k-mono'>{s.stockLines} stock lines</span></td>
                   <td className='k-r k-mono'>{s.pings.total ? `${s.pings.yes}Y ${s.pings.no}N ${s.pings.missed}M` : '0'}</td>
                   <td className='k-r k-num'>{s.type === 'HUB' ? '' : `${s.answerScore}%`}</td>
@@ -266,7 +266,7 @@ function Payouts() {
     </div>
   )
   return (
-    <Section title='Settlement' lede={`Each day we pay every shop its sales minus our commission, currently ${data.commissionPct}%. The commission rate is still an open decision; change it in Settings.`}>
+    <Section title='Shop payouts' lede={`Each day we pay every shop its sales minus our commission, currently ${data.commissionPct}%. The commission rate is still an open decision; change it in Settings.`}>
       <ErrorNote>{error}</ErrorNote>
       <div className='k-panel k-stack'>
         <div className='k-row k-row--between'>
@@ -339,29 +339,58 @@ function Outbox() {
   const { data } = usePoll<{ messages: Message[] }>('/admin/outbox', 2500)
   if (!data) return <Loading />
   return (
-    <Section title='Outbox' lede='Every push and SMS the system sends: pings, the backup SMS, order updates, rider jobs and login codes.'>
-      <LocalNote><b>Local build.</b> Firebase Cloud Messaging and MSG91 are not connected. Messages are recorded here and not sent to any phone. The links work.</LocalNote>
+    <Section title='Messages sent' lede='Every phone notification and SMS the system sends: pings, the backup SMS, order updates, rider jobs and login codes.'>
+      <LocalNote><b>Delivery.</b> Phone notifications go out through Expo push to shops and riders who have the app installed. SMS is not connected yet (no SMS provider), so SMS lines are only recorded here. The links work.</LocalNote>
       <MessageList messages={data.messages} />
     </Section>
   )
 }
 
 // ---------- shell ----------
-const NAV = [
-  ['orders', 'Order board'], ['pings', 'Live pings'], ['shops', 'Shops'], ['catalog', 'Catalog'], ['matches', 'Match review'],
-  ['desk', 'Part requests'], ['hub', 'Hub stock'], ['garage', 'Garage'], ['zones', 'Zones'], ['payouts', 'Settlement'],
-  ['reports', 'Reports'], ['outbox', 'Outbox'], ['settings', 'Settings']
+// Grouped by the job at hand. `perm` is what the team role needs; the API checks the same thing.
+const GROUPS = [
+  { title: 'Today', items: [
+    ['orders', 'Order board', 'Every moving order. Assign riders, cancel, follow the timeline.', 'orders'],
+    ['pings', 'Live pings', 'Customer requests and which shops were asked, live.', 'pings'],
+    ['garage', 'Garage', 'Parts waiting to be fitted at the flagship garage.', 'garage'],
+    ['desk', 'Part requests', 'Parts outside the catalog, sourced by hand.', 'desk']
+  ] },
+  { title: 'Shops and stock', items: [
+    ['shops', 'Shops', 'Approve shops; Type A (stock list) and Type B (pings).', 'shops'],
+    ['matches', 'Stock list review', 'Uploaded stock lines the importer was unsure about.', 'matches'],
+    ['hub', 'Garage stock', 'The flagship garage’s own buffer stock.', 'hub']
+  ] },
+  { title: 'Delivery', items: [
+    ['riders', 'Riders', 'Who is on duty, their jobs, add or switch off riders.', 'riders'],
+    ['map', 'Map', 'Shops, the garage and riders on a Google map.', 'orders']
+  ] },
+  { title: 'Catalog and money', items: [
+    ['catalog', 'Parts catalog', 'Parts, prices and which cars they fit.', 'catalog'],
+    ['payouts', 'Shop payouts', 'What each shop is owed; pay the daily settlement.', 'payouts'],
+    ['reports', 'Reports', 'Parts shops keep saying No to.', 'reports']
+  ] },
+  { title: 'Setup', items: [
+    ['zones', 'Delivery areas', 'Zones, their radius, and the pin codes we serve.', 'zones'],
+    ['settings', 'Settings', 'Ping waves, holds, commission and autopilot.', 'settings'],
+    ['team', 'Team', 'Who can sign in here, and their role.', 'team'],
+    ['outbox', 'Messages sent', 'Every notification and SMS the system sent.', 'outbox'],
+    ['account', 'My account', 'Your profile and password.', '']
+  ] }
 ] as const
-type Tab = (typeof NAV)[number][0]
+type Tab = (typeof GROUPS)[number]['items'][number][0]
+const ALL_TABS = GROUPS.flatMap(g => g.items.map(i => i[0])) as Tab[]
 
 function subscribeHash(listener: () => void) {
   window.addEventListener('hashchange', listener)
   return () => window.removeEventListener('hashchange', listener)
 }
 
-function Dashboard({ onSignOut }: { onSignOut: () => void }) {
+function Dashboard({ me, onSignOut, onChanged }: { me: TeamMe; onSignOut: () => void; onChanged: () => void }) {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => '')
-  const tab: Tab = NAV.some(n => n[0] === hash) ? (hash as Tab) : 'orders'
+  const allowed = (perm: string) => !perm || me.permissions.includes(perm)
+  const groups = GROUPS.map(g => ({ ...g, items: g.items.filter(i => allowed(i[3])) })).filter(g => g.items.length)
+  const visible = groups.flatMap(g => g.items.map(i => i[0])) as Tab[]
+  const tab: Tab = ALL_TABS.includes(hash as Tab) && visible.includes(hash as Tab) ? (hash as Tab) : 'orders'
   const { data: ov } = usePoll<Overview>('/admin/overview', 3000)
   const badge: Partial<Record<Tab, number>> = ov
     ? { orders: ov.activeOrders, pings: ov.liveRequests, shops: ov.pendingShops, matches: ov.reviewLines, desk: ov.partRequests }
@@ -376,18 +405,24 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
       <header className='k-top'>
         <Brand sub='Admin' href='/admin' />
         <nav className='k-top__nav'>
-          {ov ? <span className='k-chip' title='Local demo autopilot'>{ov.autopilot ? 'Autopilot on' : 'Autopilot off'}</span> : null}
+          {ov ? <span className='k-chip' title='Local demo: shops, riders and the garage act by themselves'>{ov.autopilot ? 'Demo autopilot on' : 'Demo autopilot off'}</span> : null}
+          <span className='k-soft k-small'>{me.name} · {me.role === 'admin' ? 'Admin' : 'Garage staff'}</span>
           <Link href='/demo'>Demo guide</Link>
           <button type='button' onClick={onSignOut}>Sign out</button>
         </nav>
       </header>
       <div className='k-admin'>
         <nav className='k-side' aria-label='Admin sections'>
-          {NAV.map(([key, label]) => (
-            <button key={key} type='button' aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)}>
-              <span>{label}</span>
-              {badge[key] ? <span className='k-badge'>{badge[key]}</span> : null}
-            </button>
+          {groups.map(g => (
+            <div key={g.title} className='k-stack' style={{ gap: 2, marginBottom: 12 }}>
+              <p className='k-mono k-soft' style={{ padding: '0 12px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{g.title}</p>
+              {g.items.map(([key, label, hint]) => (
+                <button key={key} type='button' aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)} title={hint}>
+                  <span>{label}</span>
+                  {badge[key] ? <span className='k-badge'>{badge[key]}</span> : null}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <main className='k-main'>
@@ -397,7 +432,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                 <div className='k-stats'>
                   <div className='k-stat'><b className='k-num'>{ov.activeOrders}</b><span>Orders moving</span></div>
                   <div className='k-stat'><b className='k-num'>{ov.needRider}</b><span>Need a rider</span></div>
-                  <div className='k-stat'><b className='k-num'>{ov.deskOrders}</b><span>With the hub desk</span></div>
+                  <div className='k-stat'><b className='k-num'>{ov.deskOrders}</b><span>With the garage desk</span></div>
                   <div className='k-stat'><b className='k-num'>{ov.liveRequests}</b><span>Requests open</span></div>
                   <div className='k-stat'><b className='k-num'>{rupees(ov.unpaid)}</b><span>Owed to shops</span></div>
                 </div>
@@ -417,6 +452,10 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
           {tab === 'reports' ? <Reports /> : null}
           {tab === 'outbox' ? <Outbox /> : null}
           {tab === 'settings' ? <Settings /> : null}
+          {tab === 'riders' ? <Riders /> : null}
+          {tab === 'map' ? <MapView /> : null}
+          {tab === 'team' ? <Team me={me} /> : null}
+          {tab === 'account' ? <Account me={me} onChanged={onChanged} /> : null}
         </main>
       </div>
     </>
@@ -424,28 +463,31 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
 }
 
 export default function AdminApp() {
-  const [state, setState] = useState<'loading' | 'in' | 'out'>('loading')
-  const demo = useDemoAccounts('team')
+  const [me, setMe] = useState<TeamMe | null | 'loading'>('loading')
+  const [demo, setDemo] = useState<{ name: string; role: string; email: string }[]>([])
+  const load = () =>
+    api<{ user: TeamMe | null }>('/auth/me?realm=admin').then(o => setMe(o.user)).catch(() => setMe(null))
   useEffect(() => {
-    api<{ user: unknown }>('/auth/me?realm=admin').then(o => setState(o.user ? 'in' : 'out')).catch(() => setState('out'))
+    load()
+    api<{ accounts: { team: { name: string; role: string; email: string }[] } }>('/demo').then(d => setDemo(d.accounts.team)).catch(() => setDemo([]))
   }, [])
   const signOut = async () => {
     await api('/auth/logout', { realm: 'admin' }).catch(() => {})
-    setState('out')
+    setMe(null)
   }
   return (
     <div className='k-app'>
-      {state === 'loading' ? <Loading /> : state === 'out' ? (
+      {me === 'loading' ? <Loading /> : me === null ? (
         <>
           <header className='k-top'><Brand sub='Admin' /></header>
           <main className='k-page k-page--narrow'>
             <div className='k-panel'>
-              <Login realm='admin' title='Parts Kart team' lede='Operations and the flagship garage.' suggestions={demo} onDone={() => setState('in')} />
+              <AdminLogin demo={demo} onDone={load} />
             </div>
           </main>
         </>
       ) : (
-        <Dashboard onSignOut={signOut} />
+        <Dashboard me={me} onSignOut={signOut} onChanged={load} />
       )}
     </div>
   )

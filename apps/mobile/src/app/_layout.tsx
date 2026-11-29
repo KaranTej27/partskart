@@ -25,7 +25,10 @@ export default function RootLayout() {
           <Stack.Screen name="check/[id]" options={{ title: 'Availability' }} />
           <Stack.Screen name="order/[code]" options={{ title: 'Your order' }} />
           <Stack.Screen name="orders" options={{ title: 'Your orders' }} />
+          <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
           <Stack.Screen name="partner" options={{ title: 'Partner' }} />
+          <Stack.Screen name="rider" options={{ title: 'Rider' }} />
+          <Stack.Screen name="job/[token]" options={{ title: 'Delivery job' }} />
           <Stack.Screen name="server" options={{ title: 'Server', presentation: 'modal' }} />
         </Stack>
       </AppProvider>
