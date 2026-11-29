@@ -1,0 +1,14 @@
+{
+  "name": "parts-kart",
+  "private": true,
+  "description": "Parts Kart. The app lives in apps/web; these scripts run it from the repository root.",
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev -- --port 3010",
+    "build": "npm --prefix apps/web run build",
+    "start": "npm --prefix apps/web run start -- --port 3010",
+    "lint": "npm --prefix apps/web run lint",
+    "test:e2e": "npm --prefix apps/web run test:e2e",
+    "app": "npm --prefix apps/mobile run start",
+    "app:preview": "npm --prefix apps/mobile run web:preview"
+  }
+}

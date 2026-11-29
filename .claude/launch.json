@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "parts-kart-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "apps/web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3010"
+      ],
+      "port": 3010
+    },
+    {
+      "name": "parts-kart-app-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "apps/mobile/scripts/web-preview.mjs"
+      ],
+      "port": 8081
+    }
+  ]
+}

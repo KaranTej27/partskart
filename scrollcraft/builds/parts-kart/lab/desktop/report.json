@@ -1,0 +1,1659 @@
+{
+  "doc": {
+    "height": 10503,
+    "vh": 900,
+    "acts": [
+      "pin",
+      "pan",
+      "flow",
+      "pin"
+    ],
+    "world": null
+  },
+  "report": [
+    {
+      "i": 0,
+      "y": 83,
+      "pct": 1,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Spare parts from shops near you, in abou",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "Spare parts from shops near you, in about an h",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        4957,
+        9250
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 1,
+      "y": 444,
+      "pct": 5,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        4596,
+        8889
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 2,
+      "y": 805,
+      "pct": 8,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Tell us the vehicle and the part.Make, m",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "Tell us the vehicle and the part.Make, model, ",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        4235,
+        8528
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 3,
+      "y": 1167,
+      "pct": 12,
+      "settled": true,
+      "contrast": [],
+      "cues": [
+        {
+          "t": "Tell us the vehicle and the part.Make, model, ",
+          "o": 0.49
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        3873,
+        8166
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 4,
+      "y": 1528,
+      "pct": 16,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "We ask the shops near you.The five neare",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "We ask the shops near you.The five nearest sho",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        3512,
+        7805
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 5,
+      "y": 1889,
+      "pct": 20,
+      "settled": true,
+      "contrast": [],
+      "cues": [
+        {
+          "t": "We ask the shops near you.The five nearest sho",
+          "o": 0.15
+        },
+        {
+          "t": "Nobody has it? Our garage does.Every city has ",
+          "o": 0.2
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        3151,
+        7444
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 6,
+      "y": 2251,
+      "pct": 23,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Nobody has it? Our garage does.Every cit",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "Nobody has it? Our garage does.Every city has ",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        2789,
+        7082
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 7,
+      "y": 2612,
+      "pct": 27,
+      "settled": true,
+      "contrast": [],
+      "cues": [
+        {
+          "t": "A rider brings it over.Checked by photo and OT",
+          "o": 0.56
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        2428,
+        6721
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 8,
+      "y": 2973,
+      "pct": 31,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "A rider brings it over.Checked by photo ",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "A rider brings it over.Checked by photo and OT",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        2067,
+        6360
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 9,
+      "y": 3335,
+      "pct": 35,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "One price, whichever shop has it.The cat",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "One price, whichever shop has it.The catalogue",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        1705,
+        5998
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 10,
+      "y": 3696,
+      "pct": 38,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "One price, whichever shop has it.The cat",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "One price, whichever shop has it.The catalogue",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        1344,
+        5637
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 11,
+      "y": 4057,
+      "pct": 42,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "One price, whichever shop has it.The cat",
+          "dir": "dark-on-light",
+          "worst": 17.4,
+          "mean": 17.4
+        }
+      ],
+      "cues": [
+        {
+          "t": "One price, whichever shop has it.The catalogue",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        0,
+        983,
+        5276
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 12,
+      "y": 5090,
+      "pct": 53,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -18
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -950,
+        0,
+        4243
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 13,
+      "y": 5310,
+      "pct": 55,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -99
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1170,
+        0,
+        4023
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 14,
+      "y": 5530,
+      "pct": 58,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -180
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1390,
+        0,
+        3803
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 15,
+      "y": 5750,
+      "pct": 60,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -260
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1610,
+        0,
+        3583
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 16,
+      "y": 5970,
+      "pct": 62,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -341
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1830,
+        0,
+        3363
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 17,
+      "y": 6190,
+      "pct": 64,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -421
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -2050,
+        0,
+        3143
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 18,
+      "y": 6410,
+      "pct": 67,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -502
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -2270,
+        0,
+        2923
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 19,
+      "y": 6630,
+      "pct": 69,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -583
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -2490,
+        0,
+        2703
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 20,
+      "y": 6850,
+      "pct": 71,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -663
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -2710,
+        0,
+        2483
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 21,
+      "y": 7070,
+      "pct": 74,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -744
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -2930,
+        0,
+        2263
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 22,
+      "y": 7290,
+      "pct": 76,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -825
+      ],
+      "wipes": [
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -3150,
+        0,
+        2043
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 23,
+      "y": 7510,
+      "pct": 78,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -905
+      ],
+      "wipes": [
+        "circle(0% at 50% 50%)"
+      ],
+      "act": "pan",
+      "stages": [
+        -3370,
+        0,
+        1823
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 24,
+      "y": 7595,
+      "pct": 79,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(0% at 50% 50%)"
+      ],
+      "act": "pan",
+      "stages": [
+        -3455,
+        -35,
+        1738
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 25,
+      "y": 7750,
+      "pct": 81,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(0% at 50% 50%)"
+      ],
+      "act": "pan",
+      "stages": [
+        -3610,
+        -190,
+        1583
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 26,
+      "y": 7905,
+      "pct": 82,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(9.62% at 50% 50%)"
+      ],
+      "act": "pan",
+      "stages": [
+        -3765,
+        -345,
+        1428
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 27,
+      "y": 8060,
+      "pct": 84,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(36.27% at 50% 50%)"
+      ],
+      "act": "flow",
+      "stages": [
+        -3920,
+        -500,
+        1273
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 28,
+      "y": 8214,
+      "pct": 86,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(64.21% at 50% 50%)"
+      ],
+      "act": "flow",
+      "stages": [
+        -4074,
+        -654,
+        1119
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 29,
+      "y": 8369,
+      "pct": 87,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(77.97% at 50% 50%)"
+      ],
+      "act": "flow",
+      "stages": [
+        -4229,
+        -809,
+        964
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 30,
+      "y": 8524,
+      "pct": 89,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "flow",
+      "stages": [
+        -4384,
+        -964,
+        809
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 31,
+      "y": 8679,
+      "pct": 90,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "flow",
+      "stages": [
+        -4539,
+        -1119,
+        654
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 32,
+      "y": 8833,
+      "pct": 92,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "flow",
+      "stages": [
+        -4693,
+        -1273,
+        500
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 33,
+      "y": 8988,
+      "pct": 94,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -4848,
+        -1428,
+        345
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 34,
+      "y": 9143,
+      "pct": 95,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5003,
+        -1583,
+        190
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 35,
+      "y": 9298,
+      "pct": 97,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5158,
+        -1738,
+        35
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 36,
+      "y": 9338,
+      "pct": 97,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5198,
+        -1778,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 37,
+      "y": 9362,
+      "pct": 97,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5222,
+        -1802,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 38,
+      "y": 9385,
+      "pct": 98,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5245,
+        -1825,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 39,
+      "y": 9409,
+      "pct": 98,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5269,
+        -1849,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 40,
+      "y": 9432,
+      "pct": 98,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5292,
+        -1872,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 41,
+      "y": 9456,
+      "pct": 98,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5316,
+        -1896,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 42,
+      "y": 9479,
+      "pct": 99,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5339,
+        -1919,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 43,
+      "y": 9503,
+      "pct": 99,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5363,
+        -1943,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 44,
+      "y": 9527,
+      "pct": 99,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5387,
+        -1967,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 45,
+      "y": 9550,
+      "pct": 99,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5410,
+        -1990,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 46,
+      "y": 9574,
+      "pct": 100,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5434,
+        -2014,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 47,
+      "y": 9597,
+      "pct": 100,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5457,
+        -2037,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    },
+    {
+      "i": 48,
+      "y": 9603,
+      "pct": 100,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Your partTell us the vehicle and the par",
+          "dir": "own-fill",
+          "worst": 19.3,
+          "mean": 19.3
+        }
+      ],
+      "cues": [
+        {
+          "t": "Your partTell us the vehicle and the part. We’",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        -924
+      ],
+      "wipes": [
+        "circle(78% at 50% 50%)"
+      ],
+      "act": "pin",
+      "stages": [
+        -5463,
+        -2043,
+        0
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f3f3f3"
+    }
+  ],
+  "consoleErrors": [],
+  "failed": []
+}

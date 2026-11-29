@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "nateherk": {
+      "source": {
+        "source": "directory",
+        "path": "C:/work/Projects/parts-kart/.claude/plugins/scroll-craft-main"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "nateherk-design@nateherk": true
+  }
+}
