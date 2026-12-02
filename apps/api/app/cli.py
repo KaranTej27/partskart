@@ -1,12 +1,3 @@
-"""Command line tasks.
-
-    python -m app.cli migrate                      apply database migrations
-    python -m app.cli reset-demo                   wipe every table and load the Tumakuru demo data
-    python -m app.cli create-admin EMAIL [--name NAME] [--role admin|garage]
-                                                   create a team account (asks for the password)
-    python -m app.cli set-password EMAIL           change a team account's password
-"""
-
 from __future__ import annotations
 
 import argparse

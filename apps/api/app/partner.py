@@ -1,9 +1,3 @@
-"""Shops: onboarding, the Partner app's home state and admin shop management (plan §2, §5; module: stores).
-
-Type A = the shop can upload a stock list, so availability is answered from its data and confirmed
-with one tap. Type B = no stock list, so the shop answers Yes or No pings.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -54,7 +48,6 @@ def store_dto(st: Row) -> Row:
 
 
 def _delivery_health(st: Row) -> Row:
-    """Why pings might not be reaching this shop, in plain words, for the Partner app and admin."""
     limit = setting("pings_per_hour")
     used = pings_last_hour(st["id"])
     problems: list[str] = []
@@ -74,12 +67,10 @@ def _delivery_health(st: Row) -> Row:
 
 
 def partner_state(store: Row) -> Row:
-    """One call feeds the whole Partner app. Fetching it also tells us the shop has seen its pings."""
     now = at()
     run("UPDATE pings SET delivered_at = %s WHERE store_id = %s AND status = 'PENDING' AND delivered_at IS NULL", now, store["id"])
     run("UPDATE stores SET last_seen_at = %s WHERE id = %s", now, store["id"])
     if store["manual"]:
-        # Pings sent while the app was closed may carry a scripted demo answer; a person is here now.
         run("UPDATE pings SET sim_answer = NULL, sim_at = NULL WHERE store_id = %s AND status = 'PENDING' AND sim_answer IS NOT NULL", store["id"])
     st = get("SELECT * FROM stores WHERE id = %s", store["id"])
     pending = all_("SELECT * FROM pings WHERE store_id = %s AND status = 'PENDING' AND expires_at > %s ORDER BY id", st["id"], now)
@@ -106,14 +97,12 @@ def update_store(store: Row, data: Row) -> Row:
         run("UPDATE stores SET is_open = %s WHERE id = %s", data["open"], store["id"])
     if isinstance(data.get("manual"), bool):
         run("UPDATE stores SET manual = %s WHERE id = %s", data["manual"], store["id"])
-        # Pings already out lose their scripted answer when a person takes over.
         if data["manual"]:
             run("UPDATE pings SET sim_answer = NULL, sim_at = NULL WHERE store_id = %s AND status = 'PENDING'", store["id"])
     return {"ok": True}
 
 
 def update_store_profile(store: Row, user: Row, data: Row) -> Row:
-    """The shop's own profile: owner name, address line and the map pin riders navigate to."""
     owner = s(data.get("owner"), 80)
     if "owner" in data:
         if not owner:
@@ -137,8 +126,6 @@ def update_store_profile(store: Row, user: Row, data: Row) -> Row:
 
 
 def join_partner(data: Row) -> Row:
-    """The onboarding form. Three questions decide the shop type: do you use billing software, which
-    one, and can you export a stock list."""
     name = s(data.get("name"), 80)
     owner = s(data.get("owner"), 80)
     phone = clean_phone(data.get("phone"))
@@ -188,8 +175,6 @@ def join_partner(data: Row) -> Row:
 
     return tx(work)
 
-
-# ---------- admin ----------
 
 def admin_stores() -> list[Row]:
     rows = all_("SELECT * FROM stores ORDER BY (status = 'PENDING') DESC, (inventory_mode = 'HUB') DESC, name")

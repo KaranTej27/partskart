@@ -1,10 +1,3 @@
-"""Profiles for every kind of account: customer, shop, rider and team.
-
-Every endpoint works on the signed-in account only; no profile id is ever taken from the request, so
-nobody can read or change someone else's profile by changing an id. Phone numbers are shown masked
-and cannot be changed here (the phone number is the login).
-"""
-
 from __future__ import annotations
 
 import re
@@ -78,7 +71,6 @@ def get_profile(realm: str, user: Row) -> Row:
 
 
 def update_profile(realm: str, user: Row, data: Row) -> Row:
-    """Name and email for everyone; rider vehicle number; shop details through partner.update_store_profile."""
     if "name" in data:
         name = s(data.get("name"), 80)
         if not name:
@@ -103,8 +95,6 @@ def update_profile(realm: str, user: Row, data: Row) -> Row:
         run("UPDATE riders SET vehicle_number = %s WHERE user_id = %s", vn or None, user["id"])
     return get_profile(realm, user)
 
-
-# ---------- customer addresses ----------
 
 def save_address(user: Row, data: Row) -> Row:
     aid = integer(data.get("id"))
@@ -167,8 +157,6 @@ def remove_vehicle(user: Row, vid: int) -> Row:
     return {"ok": True, "vehicles": _vehicles(user["id"])}
 
 
-# ---------- push devices ----------
-
 def register_device(realm: str, user: Row, data: Row) -> Row:
     t = s(data.get("token"), 200)
     if not re.fullmatch(r"(Expo|Exponent)PushToken\[[A-Za-z0-9_\-]+\]", t):
@@ -189,8 +177,6 @@ def unregister_device(data: Row) -> Row:
     return {"ok": True}
 
 
-# ---------- riders: duty and location ----------
-
 def rider_for(user: Row) -> Row:
     return get("SELECT * FROM riders WHERE user_id = %s", user["id"]) or fail(404, "No rider profile for this login.")
 
@@ -203,14 +189,11 @@ def set_duty(user: Row, on: Any) -> Row:
         fail(409, "Finish or hand back your current job before going off duty.")
     run("UPDATE riders SET on_duty = %s WHERE id = %s", on, r["id"])
     if not on:
-        # Stop showing an old position once the rider is off duty.
         run("UPDATE riders SET location_at = NULL WHERE id = %s", r["id"])
     return {"ok": True, "onDuty": on}
 
 
 def report_location(user: Row, data: Row) -> Row:
-    """The rider's phone reports where it is while on duty. Customers see it only for their own order
-    while it is out for delivery; shops never see it."""
     r = rider_for(user)
     if not r["on_duty"]:
         fail(409, "Go on duty to share your location.")

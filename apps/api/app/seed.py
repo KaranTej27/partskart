@@ -1,9 +1,3 @@
-"""Demo data for local runs. The catalog, prices, stock, people, phone numbers and order history are
-invented; the shop names and localities are real (see seed_data.py) but listed only as demo shops.
-
-    python -m app.cli reset-demo     wipe every table and seed again
-"""
-
 from __future__ import annotations
 
 import logging
@@ -23,7 +17,6 @@ log = logging.getLogger("partskart.seed")
 HOUR = 3_600_000
 DAY = 24 * HOUR
 
-# Cars only. Segment drives which parts fit.
 VEHICLES = [
     ("Maruti Suzuki", "Swift", 2014, 2024, "petrol,diesel", "hatch", "MS"),
     ("Maruti Suzuki", "Baleno", 2015, 2024, "petrol", "hatch", "MS"),
@@ -50,7 +43,6 @@ CATEGORIES = [
 BRAND_CODE = {"Bosch": "BOS", "Purolator": "PUR", "Brembo": "BRE", "ASK": "ASK", "Castrol": "CAS", "Shell": "SHL", "Motul": "MOT", "Exide": "EXD", "Amaron": "AMR", "NGK": "NGK"}
 BRAND_PRICE = {"Bosch": 1.0, "Purolator": 0.88, "Brembo": 1.25, "ASK": 0.85}
 
-# Parts made for one vehicle: (category, name, type, brands, fuel or None, spec, base Bosch MRP by segment, OEM base)
 SPECIFIC = [
     ("filters", "Oil Filter", "OF", ["Bosch", "Purolator"], None, "Spin-on", {"hatch": 240, "sedan": 290, "suv": 420}, 16510),
     ("filters", "Air Filter", "AF", ["Bosch", "Purolator"], None, "Panel type", {"hatch": 340, "sedan": 420, "suv": 620}, 13780),
@@ -61,7 +53,6 @@ SPECIFIC = [
 ]
 
 CARS = ["hatch", "sedan", "suv"]
-# Parts shared across many vehicles: (category, name, type, brand, spec, mrp, segments, fuels or None)
 SHARED = [
     ("oils", "Magnatec 5W-30 Engine Oil", "EO", "Castrol", "3.5 L, fully synthetic, petrol", 2450, CARS, ["petrol", "cng"]),
     ("oils", "Helix HX7 10W-40 Engine Oil", "EO", "Shell", "3.5 L, semi synthetic, petrol", 1890, CARS, ["petrol", "cng"]),
@@ -108,7 +99,6 @@ def _round5(n: float) -> int:
 
 
 def _spread(i: int) -> tuple[float, float]:
-    """A few tens of metres, so shops in one locality do not share one map pin."""
     return ((i * 37) % 9 - 4) * 0.0004, ((i * 53) % 9 - 4) * 0.0004
 
 
@@ -141,7 +131,6 @@ def seed() -> None:
     for key, value in SETTING_DEFAULTS.items():
         insert("settings", {"key": key, "value": str(int(value) if float(value).is_integer() else value)}, returning=None)
 
-    # ---- places ----
     city_id = insert("cities", CITY)
     zone_ids = [insert("zones", {"city_id": city_id, "name": z["name"], "lat": z["lat"], "lng": z["lng"], "radius_km": z["radius"]}) for z in ZONES]
     for pincode, zi, area, lat, lng in PINCODES:
@@ -152,7 +141,6 @@ def seed() -> None:
         best = min(ZONES, key=lambda z: (z["lat"] - lat) ** 2 + (z["lng"] - lng) ** 2)
         return zone_ids[ZONES.index(best)]
 
-    # ---- catalog ----
     cat_ids = {slug: insert("categories", {"slug": slug, "name": name}) for slug, name in CATEGORIES}
     veh_ids = [
         insert("vehicle_models", {"kind": "car", "make": mk, "model": md, "year_from": a, "year_to": b, "fuels": f})
@@ -183,7 +171,6 @@ def seed() -> None:
             if not base or (fuel and fuel not in fuels):
                 continue
             for brand in brands:
-                # Two parts no shop in the demo stocks, so a request for them reaches the hub's desk.
                 scarce = (model == "Innova Crysta" and typ == "FF") or (model == "Nexon" and typ == "BP" and brand == "Brembo")
                 pid = add_part(cat, name, typ, brand, f"{spec}. For {make} {model}", base * BRAND_PRICE.get(brand, 1.0), f"{code}-{oem + vi + 1}", scarce)
                 insert("part_fitment", {"part_id": pid, "vehicle_model_id": veh_ids[vi], "fuel": fuel or "any"}, returning=None)
@@ -202,7 +189,6 @@ def seed() -> None:
 
     parts = all_("SELECT id, category_id, brand, sim_scarce, price FROM parts ORDER BY id")
 
-    # ---- people ----
     def user(phone: str | None, name: str, role: str, email: str | None = None, pw: str | None = None) -> int:
         return insert(
             "users",
@@ -214,7 +200,6 @@ def seed() -> None:
         user(None, name, role, email=email, pw=pw)
     customers = [user(phone, name, role) for phone, name, role in CUSTOMERS]
 
-    # ---- shops ----
     store_ids: list[int] = []
     shop_rows = [(*sh, False) for sh in SHOPS] + [(HUB["name"], HUB["locality"], HUB["pincode"], "HUB", 0.9, None, {
         "filters": "Bosch,Purolator", "brake-pads": "Brembo,Bosch,ASK", "oils": "Castrol,Shell,Motul", "batteries": "Exide,Amaron", "spark-plugs": "NGK,Bosch"
@@ -239,7 +224,6 @@ def seed() -> None:
             insert("store_categories", {"store_id": sid, "category_id": cat_ids[slug], "brands": brands}, returning=None)
     hub_id = store_ids[-1]
 
-    # Type A stock lists, as if each shop had uploaded its export. Invented demo stock.
     for i, (name, _loc, _pin, mode, _score, synced_days, _cats, _hub) in enumerate(shop_rows):
         if mode != "SYNCED":
             continue
@@ -248,7 +232,6 @@ def seed() -> None:
         matched = 0
         for p in parts:
             has = shop_has_part(sid, p)
-            # A few rows are wrong on purpose: the list says in stock, the shelf is empty. The confirm ping catches it.
             phantom = not has and not p["sim_scarce"] and chance(sid, p["id"]) < 0.04 and _deals(sid, p)
             if not has and not phantom:
                 continue
@@ -265,7 +248,6 @@ def seed() -> None:
             returning=None,
         )
 
-    # Hub buffer stock: fast movers only.
     fast = all_(
         """SELECT p.id FROM parts p JOIN categories c ON c.id = p.category_id
            WHERE c.slug = 'oils' OR (c.slug = 'spark-plugs' AND p.brand = 'NGK') OR (c.slug = 'batteries' AND p.name LIKE %s) ORDER BY p.id""",
@@ -278,7 +260,6 @@ def seed() -> None:
             returning=None,
         )
 
-    # ---- riders and bays ----
     rider_ids = []
     for i, (name, vehicle_no) in enumerate(RIDERS):
         uid = user(f"92222200{i + 1:02d}", name, "rider")
@@ -289,7 +270,6 @@ def seed() -> None:
 
     _history(now, customers, store_ids, shop_rows, parts, rider_ids, zone_ids)
 
-    # "Request a part" desk
     insert(
         "catalog_requests",
         {
@@ -316,7 +296,6 @@ def _deals(store_id: int, p: dict[str, Any]) -> bool:
 
 
 def _history(now: int, customers: list[int], store_ids: list[int], shop_rows: list[tuple], parts: list[dict[str, Any]], rider_ids: list[int], zone_ids: list[int]) -> None:
-    """A few days of finished orders, so payouts, scores and reports are not empty."""
     ping_shops = [(shop_rows[i], store_ids[i]) for i in range(len(shop_rows)) if shop_rows[i][3] != "HUB"]
     commission_pct = SETTING_DEFAULTS["commission_pct"]
     names = [c[1] for c in CUSTOMERS]
@@ -415,7 +394,6 @@ def _history(now: int, customers: list[int], store_ids: list[int], shop_rows: li
                 shop_id, part["id"], at(started + 10_000),
             )
 
-    # Pay out every finished day except yesterday and today, so the settlement screen has both kinds.
     cutoff = day_of(now - DAY)
     for g in all_(
         """SELECT store_id, day, COUNT(*) AS n, SUM(sale) AS sales, SUM(commission) AS commission, SUM(payout) AS payout
@@ -434,8 +412,6 @@ def _history(now: int, customers: list[int], store_ids: list[int], shop_rows: li
 
 
 def reset_demo() -> None:
-    """Wipe every table and seed again, in one transaction."""
-
     def work() -> None:
         wipe()
         seed()

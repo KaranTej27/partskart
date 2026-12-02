@@ -1,12 +1,3 @@
-"""Availability and shop pings (plan §3 and §5; modules: availability, pings).
-
-One request is one customer asking for one exact catalog part at one pin code.
-  1. Type A shops (stock list) and the hub's stock inside the radius answer at once.
-  2. Otherwise the nearest Type B shops (no stock list) get a Yes or No ping, a wave at a time.
-  3. The first Yes wins and holds the part. Later Yes answers are kept as backups.
-  4. If no wave produces a Yes, the request goes to the hub.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -45,9 +36,6 @@ def has_push_device(s_: Row) -> bool:
 
 
 def person_at(s_: Row) -> bool:
-    """Is a person answering for this shop? True when someone is signed in to the shop (manual) and
-    either has the Partner app open right now or has a phone registered for push, so the ping reaches
-    them even with the app closed. Otherwise the demo autopilot answers, so no shop is left silent."""
     if not s_.get("manual"):
         return False
     if ms(s_.get("last_seen_at")) > now_ms() - PRESENT_WINDOW_MS:
@@ -64,10 +52,7 @@ def pings_last_hour(store_id: int) -> int:
     return int(row["n"]) if row else 0
 
 
-# ---------- sources ----------
-
 def instant_sources(part_id: int, lat: float, lng: float, city_id: int, radius_km: float, exclude: list[int] | None = None) -> list[Row]:
-    """Shops with a stock list, and the hub's own shelf. No waiting: the data is already here."""
     exclude = exclude or []
     stale_before = now_ms() - setting("stale_days") * 86_400_000
     rows = all_(
@@ -95,8 +80,6 @@ def instant_sources(part_id: int, lat: float, lng: float, city_id: int, radius_k
 
 
 def ping_candidates(part: Row, lat: float, lng: float, city_id: int, radius_km: float, exclude: list[int]) -> list[Row]:
-    """Type B shops worth pinging: open, inside the radius, dealing in the category and brand, and under
-    their hourly limit. Nearest and most reliable first; a shop that said Yes to this part before moves up."""
     limit = setting("pings_per_hour")
     shops = all_(
         """SELECT s.*, sc.brands FROM stores s JOIN store_categories sc ON sc.store_id = s.id AND sc.category_id = %s
@@ -123,8 +106,6 @@ def ping_candidates(part: Row, lat: float, lng: float, city_id: int, radius_km: 
     return sorted(out, key=lambda x: x["rank"])
 
 
-# ---------- sending ----------
-
 def create_ping(
     *,
     store: Row,
@@ -145,7 +126,6 @@ def create_ping(
     sim_at = None
     delivered = None
     if auto and not person_at(store):
-        # Local demo: the shop answers by itself, from the same hidden shelf the seeded stock lists used.
         missed_push = rand() < 0.12
         responds = rand() < (0.95 if kind == "CONFIRM" else store["answer_score"])
         if kind == "CONFIRM":
@@ -156,7 +136,6 @@ def create_ping(
             delay_s = 4 + rand() * rand() * 26
         if responds:
             sim_answer = "YES" if shop_has_part(store["id"], part) else "NO"
-            # The person gets to answer first. Their answer, or three quarters of the window, releases the rest.
             wait_s = window_s * 0.75 if hold_yes and sim_answer == "YES" else min(delay_s, window_s * 0.85)
             sim_at = at(now + wait_s * 1000)
         delivered = None if missed_push and kind == "AVAILABILITY" else at(now)
@@ -231,7 +210,6 @@ def _offer(req_id: int, store_id: int, source: str, label: str, distance: float,
 
 
 def _hub_fallback(req: Row) -> None:
-    """No shop said Yes: the hub takes it, from its shelf or through its technical desk."""
     pin = find_pin(req["pincode"])
     hub = hub_store(pin["city_id"])
     stock = get("SELECT 1 AS ok FROM store_inventory WHERE store_id = %s AND part_id = %s AND quantity > 0", hub["id"], req["part_id"])
@@ -240,8 +218,6 @@ def _hub_fallback(req: Row) -> None:
         km(req["lat"], req["lng"], hub["lat"], hub["lng"]), True,
     )
 
-
-# ---------- a customer's request ----------
 
 def start_request(user_id: int | None, data: Row) -> Row:
     part_id = integer(data.get("partId"))
@@ -286,7 +262,6 @@ def request_by_public_id(public_id: Any) -> Row:
 
 
 def request_state(public_id: str) -> Row:
-    """Everything the "Checking shops near you" screen shows. Shops stay anonymous."""
     req = request_by_public_id(public_id)
     part = part_by_id(req["part_id"])
     pin = find_pin(req["pincode"])
@@ -349,8 +324,6 @@ def request_state(public_id: str) -> Row:
     }
 
 
-# ---------- answers ----------
-
 def _bump_score(store_id: int, answered: bool) -> None:
     run(
         "UPDATE stores SET answer_score = GREATEST(0.05, LEAST(1, answer_score * 0.9 + %s * 0.1)) WHERE id = %s",
@@ -360,7 +333,6 @@ def _bump_score(store_id: int, answered: bool) -> None:
 
 
 def penalise_wrong_yes(store_id: int, ping_id: int | None = None) -> None:
-    """A wrong Yes costs more than a missed ping."""
     if ping_id:
         run("UPDATE pings SET wrong_yes = true WHERE id = %s", ping_id)
     run("UPDATE stores SET answer_score = GREATEST(0.05, answer_score - 0.15) WHERE id = %s", store_id)
@@ -371,8 +343,6 @@ def answer_ping(ping: Row, answer: Any) -> Row:
         fail(422, "Answer Yes or No.")
 
     def work() -> None:
-        # Read the ping again under the write lock: two answers can arrive at the same moment
-        # (the person and the autopilot, or two taps), and only the first may count.
         p = get("SELECT * FROM pings WHERE id = %s FOR UPDATE", ping["id"])
         if p["status"] != "PENDING":
             fail(409, "This ping has timed out." if p["status"] == "EXPIRED" else "This ping was already answered.")
@@ -385,14 +355,12 @@ def answer_ping(ping: Row, answer: Any) -> Row:
         )
         _bump_score(p["store_id"], True)
         if p["kind"] == "AVAILABILITY" and person_at(store_by_id(p["store_id"])):
-            # The person has answered: scripted shops in the same wave stop holding back.
             scope = "order_id = %s" if p["order_id"] else "request_id = %s AND order_id IS NULL"
             run(
                 f"UPDATE pings SET sim_at = %s WHERE status = 'PENDING' AND sim_answer IS NOT NULL AND id <> %s AND {scope}",
                 at(now + 1500), p["id"], p["order_id"] or p["request_id"],
             )
         if answer == "YES" and p["kind"] == "AVAILABILITY":
-            # Every Yes teaches us what this shop carries.
             run(
                 """INSERT INTO store_inventory (store_id, part_id, quantity, source, last_confirmed_at) VALUES (%s, %s, NULL, 'answer', %s)
                    ON CONFLICT (store_id, part_id) DO UPDATE SET last_confirmed_at = excluded.last_confirmed_at""",
@@ -405,10 +373,8 @@ def answer_ping(ping: Row, answer: Any) -> Row:
             return
         req = get("SELECT * FROM part_requests WHERE id = %s", p["request_id"])
         if req["status"] == "PINGING":
-            # The first Yes wins and holds the part.
             st = store_by_id(p["store_id"])
             _offer(req["id"], st["id"], "TYPE_B", "HELD", km(req["lat"], req["lng"], st["lat"], st["lng"]))
-        # A later Yes stays on the ping row as a backup.
 
     tx(work)
     return {"ok": True}
@@ -423,7 +389,6 @@ def ping_by_token(t: str) -> Row | None:
 
 
 def ping_card(p: Row) -> Row:
-    """The card a shop sees: the part, the vehicle, the payout and the countdown."""
     part = part_by_id(p["part_id"])
     if p["order_id"]:
         src = get("SELECT vehicle_model_id, year, fuel, code FROM orders WHERE id = %s", p["order_id"])
@@ -444,7 +409,6 @@ def ping_card(p: Row) -> Row:
     }
 
 
-# ---------- the clock ----------
 REMINDER_AFTER_MS = 40_000
 
 
@@ -452,7 +416,6 @@ def tick_pings() -> None:
     now = now_ms()
     now_at = at(now)
 
-    # Local demo: shops on autopilot answer by themselves.
     for p in all_(
         "SELECT * FROM pings WHERE status = 'PENDING' AND sim_at IS NOT NULL AND sim_at <= %s AND expires_at > %s ORDER BY id",
         now_at,
@@ -463,7 +426,6 @@ def tick_pings() -> None:
         except ApiError:
             pass
 
-    # No answer counts as No and lowers the shop's answer score.
     for p in all_("SELECT * FROM pings WHERE status = 'PENDING' AND expires_at <= %s ORDER BY id", now_at):
         def expire(p: Row = p) -> None:
             if run("UPDATE pings SET status = 'EXPIRED' WHERE id = %s AND status = 'PENDING'", p["id"]) == 0:
@@ -474,7 +436,6 @@ def tick_pings() -> None:
 
         tx(expire)
 
-    # A push the shop has not opened in 40 seconds gets one reminder (only shops with a registered phone).
     for p in all_(
         """SELECT * FROM pings WHERE status = 'PENDING' AND push_sent_at IS NOT NULL AND reminder_sent_at IS NULL
            AND delivered_at IS NULL AND sent_at <= %s ORDER BY id""",
@@ -490,7 +451,6 @@ def tick_pings() -> None:
             "/partner", ring=True, data={"pingId": p["id"], "kind": p["kind"]},
         )
 
-    # A push that has not reached the phone in 30 seconds is followed by an SMS with a link.
     sms_before = at(now - setting("sms_backup_s") * 1000)
     for p in all_(
         "SELECT * FROM pings WHERE status = 'PENDING' AND delivered_at IS NULL AND sms_sent_at IS NULL AND sent_at <= %s ORDER BY id",
@@ -505,7 +465,6 @@ def tick_pings() -> None:
             f"/p/{p['token']}",
         )
 
-    # Waves: when a wave is spent with no Yes, ping the next shops, then fall back to the hub.
     for req in all_("SELECT * FROM part_requests WHERE status = 'PINGING' ORDER BY id"):
         pending = get(
             "SELECT COUNT(*) AS n FROM pings WHERE request_id = %s AND order_id IS NULL AND wave = %s AND status = 'PENDING'",
@@ -525,7 +484,6 @@ def tick_pings() -> None:
 
         tx(next_wave)
 
-    # A hold that runs out without payment is released, and the shop is told.
     for req in all_(
         "SELECT * FROM part_requests WHERE status = 'OFFERED' AND order_id IS NULL AND hold_until <= %s ORDER BY id", now_at
     ):

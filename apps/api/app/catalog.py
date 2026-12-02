@@ -1,5 +1,3 @@
-"""Zones and the catalog (plan §9: zones, catalog). Cars only: the bike option was removed."""
-
 from __future__ import annotations
 
 import re
@@ -12,7 +10,6 @@ from .match import squash, text_score, tokens
 
 Row = dict[str, Any]
 
-# ---------- zones ----------
 
 def find_pin(pincode: Any) -> Row | None:
     return get(
@@ -40,7 +37,6 @@ def pin_info(pincode: str) -> Row:
 
 
 def service_area() -> Row:
-    """The pin codes we deliver to, for hints and the map. Public: nothing private in it."""
     city = get("SELECT id, name, lat, lng FROM cities ORDER BY id LIMIT 1")
     pins = all_("SELECT pincode, area, lat, lng FROM pincodes ORDER BY pincode")
     return {
@@ -50,8 +46,6 @@ def service_area() -> Row:
         "examplePincode": pins[0]["pincode"] if pins else "",
     }
 
-
-# ---------- vehicles ----------
 
 def vehicles() -> list[Row]:
     return [
@@ -84,7 +78,6 @@ def categories() -> list[Row]:
     return all_("SELECT id, slug, name FROM categories ORDER BY id")
 
 
-# ---------- parts ----------
 PART_SQL = "SELECT p.*, c.slug, c.name AS category FROM parts p JOIN categories c ON c.id = p.category_id"
 
 
@@ -119,7 +112,6 @@ def _alias_map() -> dict[int, str]:
 
 
 def search_parts(vehicle_id: Any, fuel: Any, q: Any, category: Any) -> Row:
-    """Search by part name or by OEM or part number, for one vehicle."""
     vid = integer(vehicle_id)
     fuel = s(fuel, 12) or "petrol"
     q = s(q, 80)
@@ -142,7 +134,6 @@ def search_parts(vehicle_id: Any, fuel: Any, q: Any, category: Any) -> Row:
         pool = sorted(pool, key=lambda p: (p["category_id"], p["price"]))
         return {"query": q, "byNumber": False, "parts": [{**part_dto(p), "fits": True} for p in pool]}
 
-    # A part or OEM number is looked up across the whole catalog, so a wrong-vehicle number can say so.
     key = squash(q)
     if len(key) >= 4 and re.search(r"\d", key):
         def by_number(p: Row) -> bool:
@@ -170,7 +161,6 @@ def search_parts(vehicle_id: Any, fuel: Any, q: Any, category: Any) -> Row:
         return sorted(scored, key=lambda x: (-x[1], x[0]["price"]))
 
     scored = rank(pool)
-    # Nothing in the chosen category: the words may belong to another one.
     if not scored and category:
         scored = rank(fitting)
     return {"query": q, "byNumber": False, "parts": [{**part_dto(p), "fits": True} for p, _ in scored]}
@@ -186,8 +176,6 @@ def part_fits(part_id: int, vehicle_id: int, fuel: str) -> bool:
         )
     )
 
-
-# ---------- admin: the catalog editor ----------
 
 def admin_parts(q: Any, category: Any) -> list[Row]:
     q = s(q, 80)
@@ -275,8 +263,6 @@ def save_part(pid: int | None, data: Row) -> Row:
     return tx(work)
 
 
-# ---------- admin: zones and pin codes ----------
-
 def admin_zones() -> Row:
     return {
         "cities": all_("SELECT * FROM cities ORDER BY id"),
@@ -296,7 +282,6 @@ def save_zone(zid: int, data: Row) -> None:
 
 
 def save_pincode(data: Row) -> Row:
-    """Add or change a pin code. Without coordinates, Google geocoding finds the pin code's centre."""
     pincode = s(data.get("pincode"), 6)
     area = s(data.get("area"), 60)
     zone_id = integer(data.get("zoneId"))

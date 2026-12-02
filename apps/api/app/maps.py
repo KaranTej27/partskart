@@ -1,17 +1,3 @@
-"""Google Maps Platform, used for every location feature:
-
-  Places API (New)  address search and place details, for customer addresses and shop locations
-  Geocoding API     pin code or typed address to coordinates (admin pin codes, saved addresses)
-  Routes API        road distance and travel time for rider jobs and delivery estimates
-  Maps Static API   map images for the Android app, drawn on the server so no key ships in the app
-  Maps JavaScript   interactive maps on the website (browser key, see GOOGLE_MAPS_BROWSER_KEY)
-
-The server key never leaves the server. Without a key every function returns None (or a clearly
-labelled estimate) and the screens say the map needs a key, so nothing pretends to be live data.
-Shop radius checks stay straight-line on purpose: calling Google for every candidate shop on every
-request would cost money and add nothing the radius rule needs.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -88,7 +74,6 @@ def geocode(address: str) -> dict[str, Any] | None:
 
 
 def autocomplete(query: str, session: str, bias: tuple[float, float] | None) -> list[dict[str, Any]] | None:
-    """Address suggestions, biased to the city. None when no key is set."""
     if not server_enabled():
         return None
     body: dict[str, Any] = {"input": query, "includedRegionCodes": ["in"], "languageCode": "en"}
@@ -151,12 +136,11 @@ def place(place_id: str, session: str) -> dict[str, Any] | None:
     return _cached(f"place:{place_id}", 86_400, call)
 
 
-AVG_KMPH = 22.0   # city two-wheeler average, used only for clearly labelled estimates
-ROAD_FACTOR = 1.35  # straight line to road distance, for the estimate
+AVG_KMPH = 22.0
+ROAD_FACTOR = 1.35
 
 
 def route(a: tuple[float, float], b: tuple[float, float]) -> dict[str, Any]:
-    """Road distance and time for a rider. Google Routes when a key is set, else a labelled estimate."""
     straight = km(a[0], a[1], b[0], b[1])
     estimate = {
         "km": round1(straight * ROAD_FACTOR),
@@ -194,7 +178,6 @@ def route(a: tuple[float, float], b: tuple[float, float]) -> dict[str, Any]:
 
 
 def static_map(markers: list[tuple[str, float, float]], size: str = "600x320") -> bytes | None:
-    """A PNG map with labelled markers, drawn by Google. Markers are (label letter, lat, lng)."""
     if not server_enabled() or not markers:
         return None
     params: list[tuple[str, str]] = [("size", size), ("scale", "2"), ("key", config.GOOGLE_MAPS_SERVER_KEY)]
@@ -215,7 +198,6 @@ def static_map(markers: list[tuple[str, float, float]], size: str = "600x320") -
 
 
 def directions_url(a: tuple[float, float] | None, b: tuple[float, float]) -> str:
-    """A link that opens Google Maps navigation on the phone."""
     base = f"https://www.google.com/maps/dir/?api=1&destination={b[0]},{b[1]}&travelmode=two-wheeler"
     return f"{base}&origin={a[0]},{a[1]}" if a else base
 

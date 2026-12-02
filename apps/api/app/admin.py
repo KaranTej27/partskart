@@ -1,5 +1,3 @@
-"""Read models for the admin dashboard and the garage (plan §8), plus rider and team management."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -133,8 +131,6 @@ def no_answer_report() -> list[Row]:
     return out
 
 
-# ---------- the part request desk ----------
-
 def desk_list() -> list[Row]:
     out = []
     for r in all_("SELECT * FROM catalog_requests ORDER BY (status IN ('ANSWERED', 'CLOSED')), id DESC LIMIT 80"):
@@ -178,8 +174,6 @@ def create_part_request(user: Row | None, data: Row, photo_file_id: int | None) 
     return {"id": rid}
 
 
-# ---------- settlement report ----------
-
 def payout_report() -> Row:
     unpaid = all_(
         """SELECT l.store_id, s.name AS store, l.day, COUNT(*) AS n, SUM(l.sale) AS sales, SUM(l.commission) AS commission, SUM(l.payout) AS payout
@@ -208,8 +202,6 @@ def payout_report() -> Row:
     }
 
 
-# ---------- garage ----------
-
 def garage_board() -> list[Row]:
     out = []
     for o in all_(
@@ -227,8 +219,6 @@ def garage_board() -> list[Row]:
         )
     return out
 
-
-# ---------- riders ----------
 
 def admin_riders() -> list[Row]:
     rows = all_(
@@ -284,8 +274,6 @@ def update_rider(rid: int, data: Row) -> Row:
     return {"ok": True}
 
 
-# ---------- team ----------
-
 def team_list() -> list[Row]:
     return [
         {"id": u["id"], "name": u["name"], "email": u["email"], "role": u["role"], "active": u["status"] == "ACTIVE", "createdAt": u["created_at"]}
@@ -318,10 +306,7 @@ def update_team_member(me: Row, uid: int, data: Row) -> Row:
     return {"ok": True}
 
 
-# ---------- map ----------
-
 def map_overview() -> Row:
-    """Everything with a location, for the admin map: shops by type, the hub, riders, zones."""
     city = get("SELECT * FROM cities ORDER BY id LIMIT 1")
     shops = all_("SELECT id, name, area, lat, lng, inventory_mode, status, is_open, location_exact, is_demo FROM stores ORDER BY id")
     fresh = now_ms() - LOCATION_FRESH_MS

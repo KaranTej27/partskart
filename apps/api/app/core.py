@@ -1,5 +1,3 @@
-"""Small shared pieces: time, distance, tokens, errors, the tunable settings and input cleaning."""
-
 from __future__ import annotations
 
 import math
@@ -23,23 +21,17 @@ def fail(status: int, message: str) -> NoReturn:
     raise ApiError(status, message)
 
 
-# ---------- time ----------
-# Times are timezone-aware UTC datetimes in Python and timestamptz in PostgreSQL. They leave the API
-# as ISO 8601 strings with milliseconds and a Z, the same shape JavaScript's toISOString() writes.
-
 def now_ms() -> int:
     return int(time.time() * 1000)
 
 
 def at(ms_value: float | None = None) -> datetime:
-    """The datetime for an epoch-milliseconds value (now when omitted)."""
     if ms_value is None:
         return datetime.now(UTC)
     return datetime.fromtimestamp(ms_value / 1000, UTC)
 
 
 def ms(value: datetime | str | None) -> int:
-    """Epoch milliseconds of a datetime or ISO string; 0 when empty."""
     if not value:
         return 0
     if isinstance(value, str):
@@ -69,11 +61,8 @@ IST = timedelta(hours=5, minutes=30)
 
 
 def day_of(ms_value: float | None = None) -> date:
-    """The India-time calendar day a payout belongs to."""
     return (at(ms_value) + IST).date()
 
-
-# ---------- ids ----------
 
 def token(nbytes: int = 9) -> str:
     return secrets.token_urlsafe(nbytes)
@@ -87,10 +76,7 @@ def rand() -> float:
     return secrets.randbelow(1_000_000) / 1_000_000
 
 
-# ---------- distance ----------
-
 def km(a_lat: float, a_lng: float, b_lat: float, b_lng: float) -> float:
-    """Straight-line distance. Used for the shop radius; road distance comes from maps.route()."""
     r = 6371.0
     d_lat = math.radians(b_lat - a_lat)
     d_lng = math.radians(b_lng - a_lng)
@@ -103,25 +89,22 @@ def round1(n: float) -> float:
 
 
 def js_round(n: float) -> int:
-    """Math.round from JavaScript: halves go up."""
     return math.floor(n + 0.5)
 
 
-# ---------- settings ----------
-# The plan's starting values. All of them can be tuned from the admin dashboard during the pilot.
 SETTING_DEFAULTS: dict[str, float] = {
-    "wave_size": 5,            # shops per ping wave
-    "wave_window_s": 120,      # seconds a wave stays open
-    "max_waves": 2,            # then the hub
-    "hold_minutes": 10,        # a Yes holds the part this long
-    "sms_backup_s": 30,        # missed push, then SMS
-    "confirm_window_s": 120,   # a Type A shop's one-tap confirm
-    "pings_per_hour": 12,      # availability pings per shop per hour, so the app does not turn into noise
-    "stale_days": 3,           # older stock rows read "likely available"
-    "commission_pct": 12,      # placeholder: the real rate is still undecided
+    "wave_size": 5,
+    "wave_window_s": 120,
+    "max_waves": 2,
+    "hold_minutes": 10,
+    "sms_backup_s": 30,
+    "confirm_window_s": 120,
+    "pings_per_hour": 12,
+    "stale_days": 3,
+    "commission_pct": 12,
     "delivery_target_min": 60,
-    "autopilot": 1,            # local demo: shops and riders act by themselves
-    "auto_step_s": 8,          # local demo: seconds between autopilot steps
+    "autopilot": 1,
+    "auto_step_s": 8,
 }
 
 LIMITS: dict[str, tuple[float, float]] = {
@@ -184,10 +167,7 @@ def save_settings(data: dict[str, Any]) -> None:
         )
 
 
-# ---------- input helpers ----------
-
 def s(value: Any, max_len: int = 400) -> str:
-    """A trimmed string, or '' for anything that is not a string."""
     return value.strip()[:max_len] if isinstance(value, str) else ""
 
 
@@ -232,7 +212,6 @@ def clean_email(value: Any) -> str:
 
 
 def mask_phone(p: str | None) -> str:
-    """Phone numbers are never shown across parties. This is the only form that leaves the server."""
     return f"{p[:2]}••••••{p[-2:]}" if p else ""
 
 

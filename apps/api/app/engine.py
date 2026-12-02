@@ -1,9 +1,3 @@
-"""The clock. In the plan this is a worker process on Redis queues. Here one background thread calls
-tick() every second; API requests also nudge it so screens never wait a whole second. It moves every
-countdown forward: ping answers and expiry, push reminders, the SMS backup, waves, holds, the hub
-fallback and the demo autopilot.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -24,7 +18,6 @@ _thread: threading.Thread | None = None
 
 
 def tick(force: bool = False) -> None:
-    """Run one tick unless another is running or one ran in the last 0.4 s."""
     global _last
     now = time.monotonic()
     if not force and now - _last < 0.4:
@@ -37,7 +30,7 @@ def tick(force: bool = False) -> None:
             tick_pings()
             tick_orders()
             forget_dead_tokens()
-    except Exception:  # keep the clock alive; the next tick tries again
+    except Exception:
         log.exception("tick failed")
     finally:
         _lock.release()

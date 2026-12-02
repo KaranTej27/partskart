@@ -1,5 +1,3 @@
-"""Alembic environment. Migrations are hand-written SQL (see versions/), so there is no model metadata."""
-
 from __future__ import annotations
 
 import sys

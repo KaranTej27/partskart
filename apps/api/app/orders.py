@@ -1,13 +1,3 @@
-"""Orders from checkout to payout (plan §3, §11; modules: orders, routing, dispatch, payments, garage).
-
-  PLACED -> SHOP_CONFIRMED -> RIDER_ASSIGNED -> PICKED_UP -> DELIVERED
-                                                         \\-> AT_GARAGE -> SLOT_BOOKED -> INSTALLED
-  Side exits: NO_SHOP_FOUND -> HUB_FALLBACK, CANCELLED, REFUNDED
-
-REQUESTED and OFFERED happen before the order exists; their times are copied into order_events so
-one table still holds the whole timeline.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -45,15 +35,11 @@ def _event(order_id: int, status: str, note: str | None = None, when: Any = None
 
 
 def _set_status(order_id: int, status: str, note: str | None = None) -> None:
-    """Every status change writes one row to order_events."""
     o = order_by_id(order_id)
     nxt = at(now_ms() + setting("auto_step_s") * 1000) if o["auto_advance"] else None
     run("UPDATE orders SET status = %s, updated_at = %s, next_auto_at = %s WHERE id = %s", status, at(), nxt, order_id)
     _event(order_id, status, note)
 
-
-# ---------- payments ----------
-# Razorpay in production. Locally the checkout sheet has two buttons: paid, or failed.
 
 def create_payment(user: Row, data: Row) -> Row:
     req = P.request_by_public_id(s(data.get("requestId"), 40))
@@ -84,8 +70,6 @@ def complete_payment(user: Row, payment_id: int, outcome: Any) -> Row:
     return {"status": "FAILED"}
 
 
-# ---------- placing an order ----------
-
 def _new_code() -> str:
     while True:
         code = f"PK-{digits(5)}"
@@ -102,7 +86,6 @@ SOURCE_NOTE = {
 
 
 def _delivery_point(user: Row, data: Row, pin: Row) -> tuple[float, float, str]:
-    """Where the rider drops the part: a saved address, a point picked on the map, or the pin code centre."""
     address = s(data.get("address"), 240)
     addr_id = integer(data.get("addressId"))
     if addr_id is not None:
@@ -203,10 +186,7 @@ def place_order(user: Row, data: Row) -> Row:
     return tx(work)
 
 
-# ---------- routing: lock a shop to the order ----------
-
 def _send_confirm(order_id: int, store: Row) -> None:
-    """A Type A shop confirms with one tap, because its stock list may be out of date."""
     o = order_by_id(order_id)
     window_s = setting("confirm_window_s")
     run(
@@ -232,7 +212,6 @@ def _shop_confirmed(order_id: int, store_id: int, note: str) -> None:
         "UPDATE orders SET store_id = %s, source = %s, commission = %s, route_state = NULL, route_ends_at = NULL WHERE id = %s",
         store_id, source, 0 if hub else P.commission_for(o["price"]), order_id,
     )
-    # Sale deduction: selling through us lowers our copy of the stock.
     run(
         """UPDATE store_inventory SET quantity = GREATEST(quantity - 1, 0), last_confirmed_at = %s
            WHERE store_id = %s AND part_id = %s AND quantity IS NOT NULL""",
@@ -268,8 +247,6 @@ def _tried_stores(o: Row) -> list[int]:
 
 
 def _reroute(order_id: int, failed_store_id: int | None, why: str) -> None:
-    """The shop the order was with cannot supply it. Try, in order: a backup shop that already said Yes,
-    another shop with a stock list, a fresh ping wave, and last the hub."""
     o = order_by_id(order_id)
     if o["status"] not in ("PLACED", "SHOP_CONFIRMED", "RIDER_ASSIGNED"):
         return
@@ -336,7 +313,6 @@ def _reroute(order_id: int, failed_store_id: int | None, why: str) -> None:
 
 
 def on_order_ping_answer(ping: Row, answer: str) -> None:
-    """Called by the ping module when a shop answers a ping that belongs to an order."""
     o = order_by_id(ping["order_id"])
     if not o or o["status"] != "PLACED":
         return
@@ -346,7 +322,6 @@ def on_order_ping_answer(ping: Row, answer: str) -> None:
         if answer == "YES":
             _shop_confirmed(o["id"], ping["store_id"], "The shop confirmed with one tap")
             return
-        # The stock list was wrong. Correct our copy and move on.
         run("UPDATE store_inventory SET quantity = 0, last_confirmed_at = %s WHERE store_id = %s AND part_id = %s", at(), ping["store_id"], o["part_id"])
         _reroute(o["id"], ping["store_id"], "The shop said No on confirm. Finding another shop")
         return
@@ -361,8 +336,6 @@ def on_order_ping_expired(ping: Row) -> None:
     if ping["kind"] == "CONFIRM" and o["route_state"] == "CONFIRM" and o["store_id"] == ping["store_id"]:
         _reroute(o["id"], ping["store_id"], "The shop did not confirm in time. Finding another shop")
 
-
-# ---------- dispatch ----------
 
 def rider_by_id(rid: Any) -> Row | None:
     return get("SELECT * FROM riders WHERE id = %s", rid) if rid is not None else None
@@ -379,8 +352,6 @@ def _pick_rider(city_id: int, store: Row) -> Row | None:
 
 
 def assign_rider(order_id: int, rider_id: int | None = None) -> Row:
-    """Phase 1 is manual assignment from the order board. Without a rider id, the nearest free rider is taken."""
-
     def work() -> Row:
         o = order_by_id(order_id) or fail(404, "Order not found.")
         if o["status"] not in ("SHOP_CONFIRMED", "RIDER_ASSIGNED"):
@@ -418,14 +389,12 @@ LOCATION_FRESH_MS = 3 * 60_000
 
 
 def _rider_point(rider: Row) -> tuple[float, float] | None:
-    """The rider's real position, only when the phone reported it in the last few minutes."""
     if rider.get("location_at") and ms(rider["location_at"]) > now_ms() - LOCATION_FRESH_MS:
         return rider["lat"], rider["lng"]
     return None
 
 
 def job_dto(d: Row) -> Row:
-    """What the rider's screen shows. No phone numbers, in either direction."""
     o = order_by_id(d["order_id"])
     part = part_by_id(o["part_id"])
     store = P.store_by_id(d["store_id"])
@@ -505,8 +474,6 @@ def save_file(data_url: Any, name: str) -> int:
 
 
 def pickup(d: Row, data: Row, auto: bool = False) -> Row:
-    """Pickup is checked twice: a photo of the part number, and the code the shop reads out."""
-
     def work() -> Row:
         job = get("SELECT * FROM deliveries WHERE id = %s", d["id"])
         o = order_by_id(job["order_id"])
@@ -529,8 +496,6 @@ def pickup(d: Row, data: Row, auto: bool = False) -> Row:
 
 
 def pickup_failed(d: Row, reason: Any) -> Row:
-    """The shop said Yes but does not have the exact part."""
-
     def work() -> Row:
         job = get("SELECT * FROM deliveries WHERE id = %s", d["id"])
         o = order_by_id(job["order_id"])
@@ -587,8 +552,7 @@ def drop(d: Row, data: Row, auto: bool = False) -> Row:
     return tx(work)
 
 
-# ---------- garage ----------
-SLOT_HOURS = [10, 11, 12, 14, 15, 16, 17]  # India time
+SLOT_HOURS = [10, 11, 12, 14, 15, 16, 17]
 
 
 def slots_for(o: Row) -> list[Row]:
@@ -650,8 +614,6 @@ def mark_installed(order_id: int, auto: bool = False) -> Row:
 
 
 def desk_sourced(order_id: int, auto: bool = False) -> Row:
-    """The hub's technical desk found the part by hand."""
-
     def work() -> Row:
         o = order_by_id(order_id) or fail(404, "Order not found.")
         if o["status"] != "HUB_FALLBACK":
@@ -661,8 +623,6 @@ def desk_sourced(order_id: int, auto: bool = False) -> Row:
 
     return tx(work)
 
-
-# ---------- cancel and refund ----------
 
 def cancel_order(o: Row, reason: str) -> Row:
     def work() -> Row:
@@ -691,10 +651,7 @@ def cancel_order(o: Row, reason: str) -> Row:
     return tx(work)
 
 
-# ---------- payouts ----------
-
 def settle(day: Any) -> Row:
-    """Each day we pay the shop its sales minus our commission."""
     up_to = day if isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else day_of().isoformat()
 
     def work() -> Row:
@@ -717,8 +674,6 @@ def settle(day: Any) -> Row:
     return tx(work)
 
 
-# ---------- what each side sees ----------
-
 def _events_of(order_id: int) -> list[Row]:
     return all_("SELECT status, note, at FROM order_events WHERE order_id = %s ORDER BY id", order_id)
 
@@ -738,8 +693,6 @@ def order_for_customer(o: Row) -> Row:
     )
     pin = find_pin(o["pincode"])
     rider = rider_by_id(d["rider_id"]) if d else None
-    # Live position only while the part is on its way to this customer's door, and only if the rider's
-    # phone reported it in the last few minutes. Never invented.
     live = None
     if rider and o["status"] == "PICKED_UP" and o["delivery"] == "door":
         here = _rider_point(rider)
@@ -793,7 +746,6 @@ def orders_for_user(user_id: int) -> list[Row]:
 
 
 def orders_for_store(store_id: int) -> list[Row]:
-    """Orders as a shop sees them: its payout, the pickup code, never the customer's number."""
     out = []
     for o in all_("SELECT * FROM orders WHERE store_id = %s AND status NOT IN ('PLACED') ORDER BY id DESC LIMIT 25", store_id):
         part = part_by_id(o["part_id"])
@@ -851,13 +803,10 @@ def ledger_for_store(store_id: int) -> Row:
     }
 
 
-# ---------- the clock ----------
-
 def tick_orders() -> None:
     now = now_ms()
     now_at = at(now)
 
-    # An order's own ping wave ran out with no Yes: next wave, or the hub.
     for o in all_("SELECT * FROM orders WHERE status = 'PLACED' AND route_state = 'WAVE' ORDER BY id"):
         pending = get(
             "SELECT COUNT(*) AS n FROM pings WHERE order_id = %s AND wave = %s AND kind = 'AVAILABILITY' AND status = 'PENDING'",
@@ -874,7 +823,6 @@ def tick_orders() -> None:
 
         tx(again)
 
-    # Local demo autopilot: the desk, the rider and the garage act by themselves.
     for o in all_(
         """SELECT * FROM orders WHERE auto_advance AND next_auto_at IS NOT NULL AND next_auto_at <= %s
            AND status IN ('HUB_FALLBACK', 'SHOP_CONFIRMED', 'RIDER_ASSIGNED', 'PICKED_UP', 'SLOT_BOOKED') ORDER BY id""",
@@ -895,18 +843,16 @@ def tick_orders() -> None:
                 if not d:
                     continue
                 if _rider_driven(d):
-                    # A rider is signed in to the app on this job: they do the steps themselves.
                     run("UPDATE orders SET next_auto_at = NULL WHERE id = %s", o["id"])
                     continue
                 if o["status"] == "RIDER_ASSIGNED":
                     pickup(d, {}, True)
                 else:
                     drop(d, {}, True)
-        except Exception:  # noqa: BLE001 - could not move this step (for example, no rider free); try again later
+        except Exception:  # noqa: BLE001
             run("UPDATE orders SET next_auto_at = %s WHERE id = %s", at(now + setting("auto_step_s") * 1000), o["id"])
 
 
 def _rider_driven(d: Row) -> bool:
-    """Local demo: a rider who is signed in to the app and sharing location does pickups by hand."""
     r = rider_by_id(d["rider_id"])
     return bool(r and r.get("location_at") and ms(r["location_at"]) > now_ms() - 60_000)

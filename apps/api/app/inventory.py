@@ -1,11 +1,3 @@
-"""Type A shops: getting the stock list in (plan §4; module: inventory).
-
-A shop exports its stock from its billing software and uploads the file. Each line is matched to the
-catalog in three steps: exact part or OEM number, then a fuzzy match on the name, then a person
-approves the uncertain ones. Approved matches are saved per shop, so the next upload needs almost no
-manual work.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -24,7 +16,6 @@ from .sim import chance, shop_deals_in, shop_has_part
 
 Row = dict[str, Any]
 
-# ---------- reading the file ----------
 
 def parse_csv(text: str) -> list[list[str]]:
     src = text.lstrip("﻿")
@@ -39,7 +30,7 @@ def parse_xlsx(buf: bytes) -> list[list[str]]:
 
     try:
         wb = load_workbook(io.BytesIO(buf), read_only=True, data_only=True)
-    except Exception:  # noqa: BLE001 - any parse error means the file is not a readable .xlsx
+    except Exception:  # noqa: BLE001
         fail(422, "That Excel file could not be opened. Save it as .xlsx or .csv and try again.")
     if not wb.worksheets:
         fail(422, "That Excel file has no sheet in it.")
@@ -79,7 +70,6 @@ def read_rows(table: list[list[str]]) -> list[Row]:
         break
     body = table[head_at + 1:]
     if head_at < 0:
-        # No header row: the first column is the item, the last all-number column is the quantity.
         width = max([len(r) for r in body] + [1])
         for c in range(width - 1, 0, -1):
             if all(c >= len(r) or r[c] == "" or NUMERIC.match(r[c]) for r in body):
@@ -105,8 +95,6 @@ def read_rows(table: list[list[str]]) -> list[Row]:
     return out
 
 
-# ---------- matching ----------
-
 def candidates() -> list[Row]:
     aliases: dict[int, str] = {}
     for a in all_("SELECT part_id, alias FROM part_aliases WHERE part_id IS NOT NULL"):
@@ -130,14 +118,12 @@ def match_row(row: Row, store: Row, cands: list[Row], saved: dict[str, int]) -> 
     if key in saved:
         return {"partId": saved[key], "score": 1.0, "how": "saved", "status": "MATCHED"}
 
-    # 1. Exact match on the part or OEM number, from its own column or from inside the item name.
     numbers = [squash(n) for n in [row["number"], *row["name"].split()]]
     for n in [n for n in numbers if len(n) >= 5 and re.search(r"\d", n)]:
         hit = next((c for c in cands if c["number"] == n or (c["oem"] and c["oem"] == n)), None)
         if hit:
             return {"partId": hit["part"]["id"], "score": 1.0, "how": "number", "status": "MATCHED"}
 
-    # 2. Fuzzy match on the name.
     qt = tokens(row["name"])
     if not qt:
         return {"partId": None, "score": 0.0, "how": None, "status": "UNMATCHED"}
@@ -154,7 +140,6 @@ def match_row(row: Row, store: Row, cands: list[Row], saved: dict[str, int]) -> 
     if not best or best[1] < 0.5:
         return {"partId": None, "score": best[1] if best else 0.0, "how": None, "status": "UNMATCHED"}
     clear = best[1] >= 0.85 and (not second or best[1] - second[1] >= 0.08)
-    # 3. Anything less than clear waits for a person.
     return {"partId": best[0]["part"]["id"], "score": min(1.0, best[1]), "how": "name", "status": "MATCHED" if clear else "REVIEW"}
 
 
@@ -171,7 +156,6 @@ DATA = re.compile(r"^data:[^;]*;base64,(.+)$", re.S)
 
 
 def import_stock(store: Row, data: Row) -> Row:
-    """Take one uploaded stock list in. The file is a full snapshot: items missing from it go to zero."""
     filename = s(data.get("filename"), 120) or "stock.csv"
     m = DATA.match(data.get("data") if isinstance(data.get("data"), str) else "")
     if not m:
@@ -218,7 +202,6 @@ def import_stock(store: Row, data: Row) -> Row:
             "UPDATE inventory_imports SET rows_matched = %s, rows_review = %s, rows_unmatched = %s WHERE id = %s",
             count["MATCHED"], count["REVIEW"], count["UNMATCHED"], import_id,
         )
-        # A shop with a stock list is a Type A shop from now on.
         if store["inventory_mode"] == "PING" and count["MATCHED"] > 0:
             run(
                 "UPDATE stores SET inventory_mode = 'SYNCED', can_export = true, billing_software = COALESCE(%s, billing_software) WHERE id = %s",
@@ -228,8 +211,6 @@ def import_stock(store: Row, data: Row) -> Row:
 
     return tx(work)
 
-
-# ---------- what the shop sees ----------
 
 def stock_for_store(store: Row) -> Row:
     stale_before = now_ms() - setting("stale_days") * 86_400_000
@@ -267,8 +248,6 @@ def stock_for_store(store: Row) -> Row:
 
 
 def sample_export(store: Row) -> str:
-    """Local demo: a stock export the way a shop's billing software would write it, with shorthand,
-    so the importer and the review queue have something to chew on. Invented, like all demo stock."""
     short = {"brake": "brk", "front": "frnt", "filter": "fltr", "battery": "bty", "pads": "pad", "engine": "eng", "spark": "sprk"}
     lines = ["Item Name,Part No,Closing Qty,Rate"]
     for p in all_("SELECT p.*, c.slug, c.name AS category FROM parts p JOIN categories c ON c.id = p.category_id WHERE p.active ORDER BY p.id"):
@@ -291,8 +270,6 @@ def sample_export(store: Row) -> str:
     lines += ["WIPER BLADE 20 INCH,,6,310", "HORN 12V TWIN TONE,,3,540", "Seat cover swift,,2,450", "HEADLIGHT BULB H4,,10,180"]
     return "\r\n".join(lines)
 
-
-# ---------- admin: the review queue ----------
 
 def review_queue() -> list[Row]:
     rows = all_(
@@ -338,8 +315,6 @@ def resolve_match(row_id: int, data: Row) -> Row:
 
     return tx(work)
 
-
-# ---------- admin: hub stock ----------
 
 def hub_stock(city_id: int) -> list[Row]:
     hub = hub_store(city_id)

@@ -1,5 +1,3 @@
-"""Local demo helpers: who to sign in as, and requests that show each path through the system."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -22,7 +20,6 @@ def accounts() -> Row:
     )
     riders = all_("SELECT r.name, u.phone FROM riders r JOIN users u ON u.id = r.user_id ORDER BY r.id")
     return {
-        # Team accounts sign in with email and password; the password is PK_SEED_ADMIN_PASSWORD in apps/api/.env.
         "team": [{"name": u["name"], "role": u["role"], "email": u["email"]} for u in users if u["role"] in ("admin", "garage")],
         "customers": [{"phone": u["phone"], "name": u["name"], "role": u["role"]} for u in users if u["role"] in ("customer", "mechanic")],
         "shops": [
@@ -43,7 +40,6 @@ SCENARIOS = [
 
 
 def scenarios() -> list[Row]:
-    """One ready-made request for each path: stock list, likely, ping wave, hub shelf, hub desk."""
     parts = all_("SELECT p.*, c.slug, c.name AS category FROM parts p JOIN categories c ON c.id = p.category_id WHERE p.active ORDER BY p.id")
     out: list[Row] = []
     for key, title, what, pincode in SCENARIOS:
@@ -89,7 +85,6 @@ def scenarios() -> list[Row]:
 
 
 def shops_near(pincode: str) -> list[Row]:
-    """Shops near a pin code, nearest first, so the demo page can say which shop to sign in as."""
     pin = find_pin(pincode)
     if not pin:
         return []

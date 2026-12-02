@@ -1,17 +1,9 @@
-"""Unit tests that need no database. The end-to-end checks (apps/web/scripts/e2e.mjs) cover the API
-against PostgreSQL; run them with the API up: `node apps/web/scripts/e2e.mjs`.
-
-    cd apps/api && .venv/Scripts/python -m pytest -q
-"""
-
 from datetime import UTC, datetime
 
 import pytest
 
 from app import auth, core, maps, match, sim
 
-
-# ---------- search matching ----------
 
 def test_typos_and_shorthand_match_catalog_words():
     assert match.text_score(match.tokens("oil filtar"), match.tokens("Oil Filter Bosch")) >= 0.85
@@ -27,8 +19,6 @@ def test_part_numbers_ignore_separators():
     assert match.squash("BOS-OF 0101") == "BOSOF0101"
 
 
-# ---------- demo shelf: same answers as the old TypeScript build ----------
-
 @pytest.mark.parametrize(
     "a,b,mixed,chance",
     [(1, 1, 2851219080, 0.8552), (7, 42, 3967561834, 0.3607), (23, 145, 542093165, 0.8933), (100000, 3, 1505167523, 0.6592)],
@@ -37,8 +27,6 @@ def test_sim_hash_matches_javascript(a, b, mixed, chance):
     assert sim._mix(a, b) == mixed
     assert sim.chance(a, b) == pytest.approx(chance)
 
-
-# ---------- passwords ----------
 
 def test_password_hash_round_trip():
     h = auth.hash_password("correct horse 42")
@@ -54,8 +42,6 @@ def test_password_rules():
     assert auth.password_problem("1234567890123") is not None
     assert auth.password_problem("letters and 123") is None
 
-
-# ---------- input cleaning ----------
 
 def test_phone_and_email_cleaning():
     assert core.clean_phone("+91 98765 43210") == "9876543210"
@@ -90,8 +76,6 @@ def test_js_round_halves_up():
     assert core.js_round(2.5) == 3
     assert core.js_round(-2.5) == -2
 
-
-# ---------- maps without a key ----------
 
 def test_route_without_a_key_is_a_labelled_estimate(monkeypatch):
     monkeypatch.setattr(maps.config, "GOOGLE_MAPS_SERVER_KEY", "")

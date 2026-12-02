@@ -1,10 +1,3 @@
-"""The HTTP API: one table of routes over the backend modules. The website and the Android app talk
-only to this. Paths and response shapes match the old Next.js API, so existing clients keep working.
-
-Sessions arrive as a cookie (website) or a Bearer token (Android app). Admin routes check the team
-role's permissions on the server; hiding a button in the dashboard is never the only guard.
-"""
-
 from __future__ import annotations
 
 import re
@@ -60,7 +53,6 @@ def _realm_q(c: Ctx) -> str:
     return realm
 
 
-# ---------- health ----------
 def _health(c: Ctx) -> Row:
     db_ok = bool(get("SELECT 1 AS ok"))
     return {"ok": db_ok, "service": "parts-kart-api", "db": "up" if db_ok else "down", "time": at()}
@@ -69,7 +61,6 @@ def _health(c: Ctx) -> Row:
 on("GET", "/health", _health, "system")
 on("GET", "/config", lambda c: {"local": config.LOCAL, "maps": {"browserKey": maps.browser_key(), "server": maps.server_enabled()}, **catalog.service_area()}, "system")
 
-# ---------- login ----------
 def _otp(c: Ctx) -> Row:
     out = auth.request_otp(c.body)
     return out if config.LOCAL else {"sent": out["sent"], "known": out["known"]}
@@ -78,7 +69,6 @@ def _otp(c: Ctx) -> Row:
 def _verify(c: Ctx) -> Row:
     user, token = auth.verify_otp(c.body)
     c.set_cookie(c.body["realm"], token)
-    # The Android app keeps the token and sends it as a Bearer header.
     return {"user": {"name": user["name"], "role": user["role"]}, **({"token": token} if c.body.get("client") == "app" else {})}
 
 
@@ -94,8 +84,6 @@ def _logout(c: Ctx) -> Row:
         fail(400, "Unknown login type.")
     ended = auth.end_session(c.tokens(realm))
     if ended and realm == "shop":
-        # Nobody is answering for this shop on that device any more; the demo autopilot may take over
-        # once no other device is signed in to the shop.
         if not get("SELECT 1 AS ok FROM sessions WHERE user_id = %s AND realm = 'shop'", ended["user_id"]):
             from .db import run
 
@@ -110,7 +98,6 @@ on("POST", "/auth/admin/login", _admin_login, "auth")
 on("GET", "/auth/me", lambda c: auth.me(_realm_q(c), c.user(_realm_q(c))), "auth")
 on("POST", "/auth/logout", _logout, "auth")
 
-# ---------- profiles (every role) ----------
 on("GET", "/profile", lambda c: profiles.get_profile(_realm_q(c), c.need(_realm_q(c))), "profile")
 on("POST", "/profile", lambda c: profiles.update_profile(_realm_q(c), c.need(_realm_q(c)), c.body), "profile")
 on("POST", "/profile/password", lambda c: auth.change_password(c.need("admin"), c.body), "profile")
@@ -120,7 +107,6 @@ on("POST", "/profile/vehicles/:id/remove", lambda c: profiles.remove_vehicle(c.n
 on("POST", "/push/register", lambda c: profiles.register_device(_realm_q(c), c.need(_realm_q(c)), c.body), "profile")
 on("POST", "/push/unregister", lambda c: profiles.unregister_device(c.body), "profile")
 
-# ---------- maps (Google, through the server key) ----------
 def _bias() -> tuple[float, float] | None:
     city = get("SELECT lat, lng FROM cities ORDER BY id LIMIT 1")
     return (city["lat"], city["lng"]) if city else None
@@ -160,12 +146,10 @@ on("GET", "/maps/autocomplete", _autocomplete, "maps")
 on("GET", "/maps/place/:id", _place, "maps")
 on("GET", "/maps/static", _static, "maps")
 
-# ---------- customer: catalog ----------
 on("GET", "/catalog/vehicles", lambda c: {"vehicles": catalog.vehicles(), "categories": catalog.categories()}, "catalog")
 on("GET", "/catalog/search", lambda c: catalog.search_parts(c.query.get("vehicleId"), c.query.get("fuel"), c.query.get("q"), c.query.get("category")), "catalog")
 on("GET", "/pincode/:pin", lambda c: catalog.pin_info(c.params["pin"]), "catalog")
 
-# ---------- customer: availability, checkout, tracking ----------
 on("POST", "/requests", lambda c: pings.start_request((c.user("customer") or {}).get("id"), c.body), "orders")
 on("GET", "/requests/:id", lambda c: pings.request_state(c.params["id"]), "orders")
 on("POST", "/payments", lambda c: orders.create_payment(c.need("customer"), c.body), "orders")
@@ -195,7 +179,6 @@ on("POST", "/orders/:code/cancel", lambda c: orders.cancel_order(_my_order(c), s
 on("POST", "/orders/:code/slot", lambda c: orders.book_slot(_my_order(c), c.body.get("slotAt")), "orders")
 on("POST", "/part-requests", _part_request, "orders")
 
-# ---------- partner app ----------
 def _my_store(c: Ctx) -> Row:
     return partner.store_for_user(c.need("shop"))
 
@@ -230,7 +213,6 @@ on("GET", "/partner/stock/sample", _sample, "partner")
 on("POST", "/partner/orders/:id/invoice", lambda c: orders.attach_invoice(_my_store(c)["id"], _id(c), c.body.get("file")), "partner")
 
 
-# The backup SMS link: the same Yes or No card, opened in the browser without a login.
 def _ping_link(c: Ctx) -> Row:
     p = pings.ping_by_token(c.params["token"]) or fail(404, "This link is not valid.")
     st = pings.store_by_id(p["store_id"])
@@ -241,14 +223,12 @@ on("GET", "/ping/:token", _ping_link, "partner")
 on("POST", "/ping/:token/answer", lambda c: pings.answer_ping(pings.ping_by_token(c.params["token"]) or fail(404, "This link is not valid."), c.body.get("answer")), "partner")
 
 
-# ---------- rider ----------
 def _rider_jobs(c: Ctx) -> Row:
     r = profiles.rider_for(c.need("rider"))
     return {"rider": r["name"], "onDuty": bool(r["on_duty"]), "active": bool(r["is_active"]), "jobs": orders.rider_jobs(r["id"])}
 
 
 def _my_job(c: Ctx) -> Row:
-    """A job opened from the rider app: it must belong to the signed-in rider."""
     r = profiles.rider_for(c.need("rider"))
     d = orders.job_by_token(c.params["token"])
     if d["rider_id"] != r["id"]:
@@ -263,7 +243,6 @@ on("GET", "/rider/jobs/:token", lambda c: orders.job_dto(_my_job(c)), "rider")
 on("POST", "/rider/jobs/:token/pickup", lambda c: orders.pickup(_my_job(c), c.body), "rider")
 on("POST", "/rider/jobs/:token/fail", lambda c: orders.pickup_failed(_my_job(c), c.body.get("reason")), "rider")
 on("POST", "/rider/jobs/:token/drop", lambda c: orders.drop(_my_job(c), c.body), "rider")
-# The job link from the rider's SMS works without signing in (the token is the key), as in the plan.
 on("GET", "/job/:token", lambda c: orders.job_dto(orders.job_by_token(c.params["token"])), "rider")
 on("POST", "/job/:token/pickup", lambda c: orders.pickup(orders.job_by_token(c.params["token"]), c.body), "rider")
 on("POST", "/job/:token/fail", lambda c: orders.pickup_failed(orders.job_by_token(c.params["token"]), c.body.get("reason")), "rider")
@@ -271,7 +250,6 @@ on("POST", "/job/:token/drop", lambda c: orders.drop(orders.job_by_token(c.param
 on("POST", "/job/:token/manual", lambda c: admin.set_order_autopilot(orders.job_by_token(c.params["token"])["order_id"], False), "rider")
 
 
-# ---------- admin and garage ----------
 def staff(c: Ctx, perm: str) -> Row:
     u = c.need("admin")
     if perm not in auth.permissions(u):
@@ -351,7 +329,6 @@ on("POST", "/admin/team", A("team", lambda c: admin.add_team_member(c.body)), "a
 on("POST", "/admin/team/:id", A("team", lambda c: admin.update_team_member(c.need("admin"), _id(c), c.body)), "admin")
 
 
-# ---------- files ----------
 def _file(c: Ctx) -> Response:
     f = get("SELECT mime, data FROM files WHERE token = %s", s(c.params["token"], 40)) or fail(404, "File not found.")
     return Response(bytes(f["data"]), media_type=f["mime"], headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
@@ -360,7 +337,6 @@ def _file(c: Ctx) -> Response:
 on("GET", "/files/:token", _file, "files")
 
 
-# ---------- local demo ----------
 def local() -> None:
     if not config.LOCAL:
         fail(404, "Not found.")

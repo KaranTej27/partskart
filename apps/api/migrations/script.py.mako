@@ -1,9 +1,3 @@
-"""${message}
-
-Revision ID: ${up_revision}
-Revises: ${down_revision | comma,n}
-"""
-
 from alembic import op
 
 revision = ${repr(up_revision)}

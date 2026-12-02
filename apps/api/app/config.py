@@ -1,9 +1,3 @@
-"""Settings, read once from the environment (and apps/api/.env when present).
-
-Nothing secret has a default here. Keys that are missing switch the matching feature to its local
-stand-in (maps fall back to straight-line distance, push falls back to the outbox only).
-"""
-
 from __future__ import annotations
 
 import os
@@ -13,7 +7,6 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _load_dotenv() -> None:
-    """A tiny .env reader, so local runs need no extra package. Real environment variables win."""
     path = ROOT / ".env"
     if not path.exists():
         return
@@ -48,25 +41,18 @@ DATABASE_URL = os.environ.get(
     ),
 )
 
-# Local-only helpers: login codes on screen, /demo, the reset button, autopilot. PK_LOCAL=0 turns them off.
 LOCAL = _flag("PK_LOCAL", True)
-# Create tables and seed demo data on startup when the database is empty.
 AUTO_MIGRATE = _flag("PK_AUTO_MIGRATE", True)
 AUTO_SEED = _flag("PK_AUTO_SEED", LOCAL)
-# Run the one-second clock (pings, waves, holds, autopilot) inside the API process.
 RUN_ENGINE = _flag("PK_RUN_ENGINE", True)
 
 COOKIE_SECURE = _flag("PK_COOKIE_SECURE", False)
 
-# Team accounts created by the demo seed sign in with this password. Never committed: set it in .env.
 SEED_ADMIN_PASSWORD = os.environ.get("PK_SEED_ADMIN_PASSWORD", "")
 
-# Google Maps Platform. The server key stays on the server (Geocoding, Places, Routes, Static Maps).
-# The browser key is public by design and must be restricted to your domains in Google Cloud.
 GOOGLE_MAPS_SERVER_KEY = os.environ.get("GOOGLE_MAPS_SERVER_KEY", "")
 GOOGLE_MAPS_BROWSER_KEY = os.environ.get("GOOGLE_MAPS_BROWSER_KEY", "")
 
-# Push notifications through Expo's push service (which hands them to Firebase Cloud Messaging).
 PUSH_ENABLED = _flag("PK_PUSH", True)
 EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
 

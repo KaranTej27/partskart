@@ -14,7 +14,19 @@ All commands below are for PowerShell, run from the project folder (`parts-kart`
 
 ## 1. Start the server
 
-You need Docker Desktop (for the database) and Python 3.12 or newer. The first time only:
+You need Docker Desktop (for the database), Python 3.12 or newer and Node.js. Then one command starts everything:
+
+```powershell
+npm.cmd run up
+```
+
+It starts Docker Desktop if it is closed, starts the database, installs whatever is missing on the first run (the API's Python packages, the website and app packages, `apps/api/.env`), then runs the API and the website in this window. The Android app's Expo server opens in a second window called "Parts Kart app" with the QR code for Expo Go. When everything is ready it prints the addresses to open. Press Ctrl+C to stop it all (the database keeps running in Docker).
+
+`npm.cmd run up:no-app` does the same without the Android app window.
+
+### Starting the parts by hand
+
+The first time only:
 
 ```powershell
 npm.cmd run api:setup
@@ -169,7 +181,30 @@ This runs 97 checks over the whole flow in about three minutes, and resets the d
 
 ## 7. Getting an installable app (APK)
 
-Expo Go is the quick way to run the app. To install it like a normal app you need a build, and this computer has no Android build tools. Expo's cloud build service makes one from the same code. It needs your own Expo account; check Expo's site for what the free allowance covers.
+Expo Go is the quick way to run the app. To install it like a normal app you need a build. There are two ways to make one.
+
+### Built on this computer (done on 1 Dec 2026)
+
+The APK is at `apps/mobile/dist/PartsKart-local.apk` (58 MB, for ARM phones, signed with the Android debug key, so it is for testing and cannot go on the Play Store). It opens `http://10.234.223.85:3010` by default, which was this computer's Wi-Fi address on the day it was built. If the address changes, tap "Change" on the app's home screen and type the new one; no rebuild is needed.
+
+To install it: copy the file to the phone, open it, and allow "install unknown apps" when Android asks. The phone and the computer must be on the same Wi-Fi, with the server running (section 1). Push alerts with the app closed do not work in this build; they need the Expo and Firebase setup described in `apps/mobile/README.md`.
+
+The Android build tools are in `C:\Android\Sdk`. To rebuild after changing the app's code, the project has to be built from a short folder, because Windows' 260-character path limit breaks the native build in this folder:
+
+1. Copy `apps/mobile` to `C:\pk\m` (everything, including `node_modules`).
+2. In `C:\pk\m`, run `npx.cmd expo prebuild --platform android --no-install`.
+3. Write `sdk.dir=C:/Android/Sdk` into `C:\pk\m\android\local.properties`.
+4. In `C:\pk\m\android\app\build.gradle`, inside `defaultConfig { }`, add `externalNativeBuild { cmake { arguments "-DCMAKE_OBJECT_PATH_MAX=240" } }`.
+5. In `C:\pk\m\android`, with these environment variables set, run `gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a`:
+   - `ANDROID_HOME=C:\Android\Sdk`
+   - `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Android\tmp` (without it Gradle fails on this computer with "Unable to establish loopback connection")
+   - `EXPO_PUBLIC_API_URL=http://<computer's Wi-Fi address>:3010`
+   - `NODE_ENV=production`
+6. The APK appears at `C:\pk\m\android\app\build\outputs\apk\release\app-release.apk`.
+
+### Expo's cloud build
+
+Expo's cloud build service makes a build from the same code without any tools on this computer. It needs your own Expo account; check Expo's site for what the free allowance covers. This is also the route needed for push alerts with the app closed.
 
 ```powershell
 cd apps/mobile
@@ -185,7 +220,7 @@ npx.cmd eas-cli@latest build --platform android --profile preview
 
 The build ends with a link to download the `.apk`. On first launch the installed app asks for the server address (your computer's address and port 3010).
 
-This step has not been run, because it needs your Expo sign-in.
+The cloud build has not been run, because it needs your Expo sign-in.
 
 ---
 

@@ -3,6 +3,8 @@
   "private": true,
   "description": "Parts Kart. Website in apps/web, API in apps/api (FastAPI + PostgreSQL), Android app in apps/mobile.",
   "scripts": {
+    "up": "node scripts/up.mjs",
+    "up:no-app": "node scripts/up.mjs --no-app",
     "dev": "npm --prefix apps/web run dev -- --port 3010",
     "build": "npm --prefix apps/web run build",
     "start": "npm --prefix apps/web run start -- --port 3010",

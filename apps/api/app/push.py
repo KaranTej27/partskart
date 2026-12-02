@@ -1,13 +1,3 @@
-"""Push notifications to the Android app through Expo's push service.
-
-Expo hands each message to Firebase Cloud Messaging, so it reaches the phone even when the app is
-closed. That needs an installed build of the app (not Expo Go) with Firebase credentials set up in
-Expo (see apps/mobile/README.md). Phones register their token with POST /api/push/register.
-
-Sending happens on a background thread after the database transaction commits, so a slow push
-service never holds up a ping or an order.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -54,12 +44,11 @@ def _run() -> None:
         tokens, message = _q.get()
         try:
             _send(tokens, message)
-        except Exception:  # never let the worker die
+        except Exception:
             log.exception("push worker error")
 
 
 def take_dead_tokens() -> list[str]:
-    """Tokens Expo says are gone; the caller deletes them from device_tokens."""
     with _lock:
         out = list(_dead_tokens)
         _dead_tokens.clear()

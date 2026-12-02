@@ -1,10 +1,3 @@
-"""Notifications. Every push and SMS is written to the notifications table (the outbox), which the
-Partner app, the rider screens and the admin "Messages sent" page read.
-
-Push messages also go to the phone through Expo push when the person has a registered device.
-SMS stays in the outbox: no SMS provider (MSG91) is connected yet.
-"""
-
 from __future__ import annotations
 
 from typing import Any

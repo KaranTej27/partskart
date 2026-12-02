@@ -1,16 +1,3 @@
-"""Initial PostgreSQL schema for Parts Kart.
-
-Moved from the SQLite schema in apps/web/lib/db/schema.ts (SCHEMA_VERSION 8) with these changes:
-  - times are timestamptz, calendar days are date, flags are boolean, coordinates double precision;
-  - vehicle_models.kind accepts only 'car' (the bike / two-wheeler option was removed);
-  - users gain email, password_hash and status (team accounts sign in with email and password);
-  - sessions expire; failed team logins are counted for lockout;
-  - new: addresses (customer profile), device_tokens (push), rider duty and live location,
-    shop address/place, and is_demo flags that mark seeded demo rows.
-
-Revision ID: 0001
-"""
-
 from alembic import op
 
 revision = "0001"
@@ -19,7 +6,6 @@ branch_labels = None
 depends_on = None
 
 SCHEMA = """
--- People
 CREATE TABLE users (
   id BIGSERIAL PRIMARY KEY,
   phone TEXT UNIQUE,
@@ -62,7 +48,6 @@ CREATE TABLE device_tokens (
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Places
 CREATE TABLE cities (
   id BIGSERIAL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -85,7 +70,6 @@ CREATE TABLE pincodes (
   lng DOUBLE PRECISION NOT NULL
 );
 
--- Catalog
 CREATE TABLE vehicle_models (
   id BIGSERIAL PRIMARY KEY,
   kind TEXT NOT NULL DEFAULT 'car' CHECK (kind IN ('car')),
@@ -93,7 +77,7 @@ CREATE TABLE vehicle_models (
   model TEXT NOT NULL,
   year_from INTEGER NOT NULL,
   year_to INTEGER NOT NULL,
-  fuels TEXT NOT NULL, -- comma separated: petrol,diesel,cng
+  fuels TEXT NOT NULL,
   CHECK (year_from <= year_to)
 );
 CREATE TABLE user_vehicles (
@@ -130,10 +114,10 @@ CREATE TABLE parts (
   part_number TEXT NOT NULL UNIQUE,
   oem_number TEXT,
   spec TEXT,
-  mrp INTEGER NOT NULL CHECK (mrp > 0),       -- rupees
-  price INTEGER NOT NULL CHECK (price > 0),   -- our catalog price, at or below MRP
+  mrp INTEGER NOT NULL CHECK (mrp > 0),
+  price INTEGER NOT NULL CHECK (price > 0),
   active BOOLEAN NOT NULL DEFAULT true,
-  sim_scarce BOOLEAN NOT NULL DEFAULT false,  -- local demo: no shop stocks it, so a request reaches the hub
+  sim_scarce BOOLEAN NOT NULL DEFAULT false,
   CHECK (price <= mrp)
 );
 CREATE TABLE part_fitment (
@@ -149,7 +133,6 @@ CREATE TABLE part_aliases (
   alias TEXT NOT NULL
 );
 
--- Shops
 CREATE TABLE stores (
   id BIGSERIAL PRIMARY KEY,
   city_id BIGINT NOT NULL REFERENCES cities(id),
@@ -159,35 +142,35 @@ CREATE TABLE stores (
   owner TEXT NOT NULL,
   area TEXT NOT NULL,
   pincode TEXT,
-  address_line TEXT,                  -- entered by the shop in its profile; never invented by the seed
-  place_id TEXT,                      -- Google place id, when the shop picked its location on the map
+  address_line TEXT,
+  place_id TEXT,
   lat DOUBLE PRECISION NOT NULL,
   lng DOUBLE PRECISION NOT NULL,
-  location_exact BOOLEAN NOT NULL DEFAULT false, -- false: placed at locality level only
+  location_exact BOOLEAN NOT NULL DEFAULT false,
   inventory_mode TEXT NOT NULL CHECK (inventory_mode IN ('SYNCED', 'PING', 'HUB')),
   billing_software TEXT,
   can_export BOOLEAN NOT NULL DEFAULT false,
   gstin TEXT,
   status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('PENDING', 'ACTIVE', 'REJECTED')),
   is_open BOOLEAN NOT NULL DEFAULT true,
-  manual BOOLEAN NOT NULL DEFAULT false,       -- a person answers this shop's pings (set when the shop signs in)
-  last_seen_at TIMESTAMPTZ,                    -- when the shop's Partner app last asked for its pings
+  manual BOOLEAN NOT NULL DEFAULT false,
+  last_seen_at TIMESTAMPTZ,
   answer_score DOUBLE PRECISION NOT NULL DEFAULT 0.8 CHECK (answer_score BETWEEN 0 AND 1),
-  is_demo BOOLEAN NOT NULL DEFAULT false,      -- seeded demo listing: a real shop name, not a signed partner
+  is_demo BOOLEAN NOT NULL DEFAULT false,
   joined_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE store_categories (
   store_id BIGINT NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
   category_id BIGINT NOT NULL REFERENCES categories(id),
-  brands TEXT NOT NULL, -- comma separated brands the shop deals in
+  brands TEXT NOT NULL,
   PRIMARY KEY (store_id, category_id)
 );
 CREATE TABLE store_inventory (
   store_id BIGINT NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
   part_id BIGINT NOT NULL REFERENCES parts(id) ON DELETE CASCADE,
-  quantity INTEGER CHECK (quantity IS NULL OR quantity >= 0), -- NULL when learned from a Yes
+  quantity INTEGER CHECK (quantity IS NULL OR quantity >= 0),
   source TEXT NOT NULL CHECK (source IN ('upload', 'sync', 'answer', 'hub')),
-  is_demo BOOLEAN NOT NULL DEFAULT false,     -- seeded demo stock: invented, not the shop's real shelf
+  is_demo BOOLEAN NOT NULL DEFAULT false,
   last_synced_at TIMESTAMPTZ,
   last_confirmed_at TIMESTAMPTZ,
   PRIMARY KEY (store_id, part_id)
@@ -209,9 +192,9 @@ CREATE TABLE import_rows (
   raw_name TEXT NOT NULL,
   raw_number TEXT,
   quantity INTEGER NOT NULL DEFAULT 0,
-  part_id BIGINT REFERENCES parts(id),   -- the match, or the suggestion while in review
+  part_id BIGINT REFERENCES parts(id),
   score DOUBLE PRECISION NOT NULL DEFAULT 0,
-  how TEXT,                              -- saved | number | name
+  how TEXT,
   status TEXT NOT NULL CHECK (status IN ('MATCHED', 'REVIEW', 'UNMATCHED', 'APPROVED', 'REJECTED'))
 );
 CREATE TABLE store_item_matches (
@@ -221,21 +204,19 @@ CREATE TABLE store_item_matches (
   PRIMARY KEY (store_id, raw_name)
 );
 
--- Riders
 CREATE TABLE riders (
   id BIGSERIAL PRIMARY KEY,
   user_id BIGINT NOT NULL UNIQUE REFERENCES users(id),
   city_id BIGINT NOT NULL REFERENCES cities(id),
   name TEXT NOT NULL,
   vehicle_number TEXT,
-  lat DOUBLE PRECISION NOT NULL,           -- last known position (base position until the rider shares it)
+  lat DOUBLE PRECISION NOT NULL,
   lng DOUBLE PRECISION NOT NULL,
-  location_at TIMESTAMPTZ,                 -- when the rider's phone last reported it; NULL = never shared
-  is_active BOOLEAN NOT NULL DEFAULT true, -- set by operations
-  on_duty BOOLEAN NOT NULL DEFAULT true    -- set by the rider
+  location_at TIMESTAMPTZ,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  on_duty BOOLEAN NOT NULL DEFAULT true
 );
 
--- Files (photos and invoices)
 CREATE TABLE files (
   id BIGSERIAL PRIMARY KEY,
   token TEXT NOT NULL UNIQUE,
@@ -245,7 +226,6 @@ CREATE TABLE files (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Pings
 CREATE TABLE part_requests (
   id BIGSERIAL PRIMARY KEY,
   public_id TEXT NOT NULL UNIQUE,
@@ -263,7 +243,7 @@ CREATE TABLE part_requests (
   stock_label TEXT CHECK (stock_label IN ('IN_STOCK', 'LIKELY', 'HELD', 'DESK')),
   wave INTEGER NOT NULL DEFAULT 0,
   wave_ends_at TIMESTAMPTZ,
-  auto_answer BOOLEAN NOT NULL DEFAULT true, -- local demo: shops answer by themselves
+  auto_answer BOOLEAN NOT NULL DEFAULT true,
   winner_store_id BIGINT REFERENCES stores(id),
   distance_km DOUBLE PRECISION,
   hold_until TIMESTAMPTZ,
@@ -273,7 +253,6 @@ CREATE TABLE part_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Orders
 CREATE TABLE orders (
   id BIGSERIAL PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,
@@ -296,11 +275,11 @@ CREATE TABLE orders (
   price INTEGER NOT NULL,
   commission INTEGER NOT NULL,
   status TEXT NOT NULL,
-  otp TEXT NOT NULL,             -- the shop reads it to the rider at pickup
+  otp TEXT NOT NULL,
   route_state TEXT CHECK (route_state IN ('CONFIRM', 'WAVE')),
   route_wave INTEGER NOT NULL DEFAULT 0,
   route_ends_at TIMESTAMPTZ,
-  auto_advance BOOLEAN NOT NULL DEFAULT true, -- local demo autopilot
+  auto_advance BOOLEAN NOT NULL DEFAULT true,
   next_auto_at TIMESTAMPTZ,
   invoice_file_id BIGINT REFERENCES files(id),
   cancel_reason TEXT,
@@ -311,7 +290,7 @@ ALTER TABLE part_requests ADD CONSTRAINT part_requests_order_fk FOREIGN KEY (ord
 
 CREATE TABLE pings (
   id BIGSERIAL PRIMARY KEY,
-  token TEXT NOT NULL UNIQUE,    -- opens the same Yes or No card from the backup SMS
+  token TEXT NOT NULL UNIQUE,
   request_id BIGINT REFERENCES part_requests(id),
   order_id BIGINT REFERENCES orders(id),
   store_id BIGINT NOT NULL REFERENCES stores(id),
@@ -319,17 +298,17 @@ CREATE TABLE pings (
   kind TEXT NOT NULL CHECK (kind IN ('AVAILABILITY', 'CONFIRM')),
   wave INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL CHECK (status IN ('PENDING', 'YES', 'NO', 'EXPIRED')),
-  payout INTEGER NOT NULL,       -- what the shop is paid, shown before it answers
+  payout INTEGER NOT NULL,
   sent_at TIMESTAMPTZ NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
-  delivered_at TIMESTAMPTZ,      -- the Partner app has shown it (app open, or opened from the push)
-  push_sent_at TIMESTAMPTZ,      -- handed to the push service (only when the shop has a registered phone)
-  reminder_sent_at TIMESTAMPTZ,  -- second push while still unanswered
+  delivered_at TIMESTAMPTZ,
+  push_sent_at TIMESTAMPTZ,
+  reminder_sent_at TIMESTAMPTZ,
   sms_sent_at TIMESTAMPTZ,
   answered_at TIMESTAMPTZ,
   answer_ms INTEGER,
   wrong_yes BOOLEAN NOT NULL DEFAULT false,
-  sim_answer TEXT CHECK (sim_answer IN ('YES', 'NO')), -- local demo: what this shop will answer by itself, and when
+  sim_answer TEXT CHECK (sim_answer IN ('YES', 'NO')),
   sim_at TIMESTAMPTZ
 );
 CREATE TABLE order_events (
@@ -344,7 +323,7 @@ CREATE TABLE deliveries (
   order_id BIGINT NOT NULL REFERENCES orders(id),
   rider_id BIGINT NOT NULL REFERENCES riders(id),
   store_id BIGINT NOT NULL REFERENCES stores(id),
-  token TEXT NOT NULL UNIQUE,    -- the link in the rider's SMS
+  token TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL CHECK (status IN ('ASSIGNED', 'PICKED_UP', 'DROPPED', 'FAILED', 'CANCELLED')),
   photo_file_id BIGINT REFERENCES files(id),
   cash_collected BOOLEAN NOT NULL DEFAULT false,
@@ -354,7 +333,6 @@ CREATE TABLE deliveries (
   dropped_at TIMESTAMPTZ
 );
 
--- Money
 CREATE TABLE payments (
   id BIGSERIAL PRIMARY KEY,
   order_id BIGINT REFERENCES orders(id),
@@ -389,7 +367,6 @@ CREATE TABLE payout_ledger (
   settlement_id BIGINT REFERENCES settlements(id)
 );
 
--- Garage
 CREATE TABLE garage_bays (
   id BIGSERIAL PRIMARY KEY,
   city_id BIGINT NOT NULL REFERENCES cities(id),
@@ -403,7 +380,6 @@ CREATE TABLE service_bookings (
   status TEXT NOT NULL DEFAULT 'BOOKED' CHECK (status IN ('BOOKED', 'DONE'))
 );
 
--- "Request a part": parts that are not in the catalog yet
 CREATE TABLE catalog_requests (
   id BIGSERIAL PRIMARY KEY,
   user_id BIGINT REFERENCES users(id),
@@ -418,7 +394,6 @@ CREATE TABLE catalog_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Every push and SMS the system sends (and, locally, would send)
 CREATE TABLE notifications (
   id BIGSERIAL PRIMARY KEY,
   channel TEXT NOT NULL CHECK (channel IN ('push', 'sms')),
@@ -428,7 +403,7 @@ CREATE TABLE notifications (
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   link TEXT,
-  delivery TEXT NOT NULL DEFAULT 'outbox', -- outbox | push_sent | push_failed | no_device
+  delivery TEXT NOT NULL DEFAULT 'outbox',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE settings (

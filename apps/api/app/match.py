@@ -1,6 +1,3 @@
-"""Loose text matching, used twice: customer search ("oil filtar swift") and matching a shop's own
-item names to the catalog ("brk pad swift frnt")."""
-
 from __future__ import annotations
 
 import re
@@ -24,7 +21,6 @@ def normalize(text: str) -> str:
 
 
 def squash(text: str) -> str:
-    """Part numbers compare with every separator removed: "BOS-OF 0101" is "BOSOF0101"."""
     return _NON_ALNUM.sub("", text.upper())
 
 
@@ -59,17 +55,16 @@ def _edit_distance(a: str, b: str, max_d: int) -> int:
 
 
 def word_score(q: str, w: str) -> float:
-    """How well one typed word matches one catalog word, 0..1."""
     if q == w:
         return 1.0
     if q[:1].isdigit() or w[:1].isdigit():
-        return 0.0  # numbers and specs must match exactly: 35 is not 45
+        return 0.0
     if len(q) >= 3 and w.startswith(q):
         return 0.9
     if len(q) >= 4 and len(w) >= 4 and _skeleton(q) == _skeleton(w):
         return 0.85
     if 3 <= len(q) <= 5 and _skeleton(w) == q:
-        return 0.85  # "brk" for "brake", "frnt" for "front"
+        return 0.85
     max_d = 2 if len(q) >= 7 else 1 if len(q) >= 4 else 0
     if max_d and _edit_distance(q, w, max_d) <= max_d:
         return 0.75
@@ -77,7 +72,6 @@ def word_score(q: str, w: str) -> float:
 
 
 def text_score(query_tokens: list[str], text_tokens: list[str]) -> float:
-    """Share of the query's words found in the text, weighted by how well each one matched."""
     if not query_tokens:
         return 0.0
     total = 0.0

@@ -1,11 +1,3 @@
-"""The Parts Kart API (FastAPI).
-
-    uvicorn app.main:app --port 8000      (see apps/api/README.md)
-
-Startup applies database migrations, seeds demo data into an empty database (local runs only) and
-starts the one-second clock. Interactive API docs are at /api/docs.
-"""
-
 from __future__ import annotations
 
 import json
@@ -41,8 +33,6 @@ def _default(o: Any) -> Any:
     raise TypeError(f"Cannot serialise {type(o).__name__}")
 
 
-# The Android app's browser preview runs on another port, so local runs answer cross-origin requests.
-# No credentials are allowed cross-origin: cookie sessions stay same-origin only.
 CORS = (
     {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}
     if config.LOCAL

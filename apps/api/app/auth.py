@@ -1,13 +1,3 @@
-"""Sign-in.
-
-Customers, shops and riders sign in with their phone number and a one-time code (plan §9). In
-production an SMS provider sends the code; locally it goes to the outbox and back to the login screen.
-
-The Parts Kart team (admin and garage staff) signs in separately, with email and password, on the
-admin page. Passwords are stored as scrypt hashes. Five wrong passwords in 15 minutes lock the login
-for 15 minutes. Team sessions last ADMIN_SESSION_HOURS; the others USER_SESSION_DAYS.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -37,8 +27,6 @@ NOT_FOUND = {
     "rider": "No rider is registered with this number. Ask Parts Kart operations to add you.",
 }
 
-# What each team role may do. The backend checks these on every admin route; the dashboard only
-# hides what a role cannot use.
 PERMISSIONS = {
     "admin": [
         "orders", "pings", "garage", "desk", "hub", "shops", "riders", "catalog", "matches", "zones",
@@ -58,7 +46,6 @@ def _check_realm(realm: Any) -> str:
     return realm
 
 
-# ---------- passwords ----------
 SCRYPT = {"n": 2**14, "r": 8, "p": 1}
 
 
@@ -70,7 +57,6 @@ def hash_password(password: str) -> str:
 
 def check_password(password: str, stored: str | None) -> bool:
     if not stored or not stored.startswith("scrypt$"):
-        # Spend the same time either way, so a missing account cannot be told apart by timing.
         hashlib.scrypt(password.encode(), salt=b"0" * 16, dklen=32, **SCRYPT)
         return False
     try:
@@ -90,8 +76,6 @@ def password_problem(password: str) -> str | None:
         return "Mix letters with numbers or symbols."
     return None
 
-
-# ---------- sessions ----------
 
 def _new_session(user_id: int, realm: str) -> str:
     hours = config.ADMIN_SESSION_HOURS if realm == "admin" else config.USER_SESSION_DAYS * 24
@@ -124,7 +108,6 @@ def end_session(session_token: str | None) -> Row | None:
     return row
 
 
-# ---------- phone + one-time code ----------
 OTP_TTL_MS = 5 * 60_000
 OTP_MAX_TRIES = 5
 
@@ -150,7 +133,6 @@ def request_otp(data: Row) -> Row:
         phone, code, at(now_ms() + OTP_TTL_MS),
     )
     notify("sms", realm, user["id"] if user else None, f"+91 {phone}", "Login code", f"{code} is your Parts Kart login code. It is valid for 5 minutes.")
-    # localCode exists only because this build has no SMS provider attached.
     return {"sent": True, "known": bool(user), "localCode": code}
 
 
@@ -187,8 +169,6 @@ def verify_otp(data: Row) -> tuple[Row, str]:
             raise ApiError(409, "This number belongs to another kind of account.")
         sess = _new_session(user["id"], realm)
         if realm == "shop":
-            # A person has signed in to this shop: from now on the demo autopilot leaves its pings to them,
-            # including pings that are already waiting.
             store = get("SELECT id FROM stores WHERE owner_user_id = %s", user["id"])
             if store:
                 run("UPDATE stores SET manual = true, last_seen_at = %s WHERE id = %s", at(), store["id"])
@@ -198,7 +178,6 @@ def verify_otp(data: Row) -> tuple[Row, str]:
     return tx(work)
 
 
-# ---------- team: email + password ----------
 LOCK_WINDOW_MS = 15 * 60_000
 LOCK_AFTER = 5
 

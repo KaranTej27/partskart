@@ -1,10 +1,3 @@
-"""PostgreSQL access: a connection pool, one connection bound to each request or clock tick, and
-four small helpers that the modules use (all_, get, run, tx).
-
-Queries are plain SQL with %s placeholders. Write transactions take one advisory lock so they run
-one at a time, which keeps the ping engine's "first Yes wins" rules simple and safe across threads.
-"""
-
 from __future__ import annotations
 
 import atexit
@@ -26,7 +19,7 @@ _pool: ConnectionPool | None = None
 _conn: contextvars.ContextVar[Connection | None] = contextvars.ContextVar("pk_conn", default=None)
 _depth: contextvars.ContextVar[int] = contextvars.ContextVar("pk_tx_depth", default=0)
 
-WRITE_LOCK_KEY = 7_202_611  # any constant; shared by every write transaction
+WRITE_LOCK_KEY = 7_202_611
 
 
 def _configure(conn: Connection) -> None:
@@ -59,7 +52,6 @@ def close_pool() -> None:
 
 @contextlib.contextmanager
 def connection() -> Iterator[Connection]:
-    """Bind one pooled connection to the current request or tick. Nested calls reuse it."""
     current = _conn.get()
     if current is not None:
         yield current
@@ -98,7 +90,6 @@ def get(sql: str, *params: Any) -> Row | None:
 
 
 def run(sql: str, *params: Any) -> int:
-    """Run a statement. An INSERT ... RETURNING id gives back the new id; anything else, the row count."""
     with _c().cursor() as cur:
         cur.execute(sql, _clean(params))  # type: ignore[arg-type]
         if cur.description:
@@ -119,7 +110,6 @@ _after: contextvars.ContextVar[list[Callable[[], None]] | None] = contextvars.Co
 
 
 def after_commit(fn: Callable[[], None]) -> None:
-    """Run fn once the current transaction commits (at once when there is none). Used for push sends."""
     pending = _after.get()
     if _depth.get() > 0 and pending is not None:
         pending.append(fn)
@@ -128,7 +118,6 @@ def after_commit(fn: Callable[[], None]) -> None:
 
 
 def tx(fn: Callable[[], T]) -> T:
-    """Run fn inside one transaction. Nested calls join the outer transaction."""
     conn = _c()
     depth = _depth.get()
     if depth > 0:
